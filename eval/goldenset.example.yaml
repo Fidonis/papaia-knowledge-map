@@ -1,0 +1,24 @@
+# Gold set for routing evaluation: one entry per question, with the sources a
+# correct router must pick. Copy to goldenset.yaml and fill with deployment
+# questions — routing quality is deployment-specific, so measure, never assume.
+#
+# kinds:
+#   single     — exactly one correct source; scored as Hit@k
+#   multi      — all listed sources are required; scored as completeness@k
+#   abstention — no mapped source can answer; the router must abstain
+#
+# The runner (run_eval.py) talks to the routing engine directly (no MCP
+# transport), using the embedder configured via KM_EMBEDDING_* env vars.
+questions:
+  - q: "How does the on-call escalation work?"
+    kind: single
+    expect: [wiki.main]
+  - q: "Who is the contact person at customer X?"
+    kind: single
+    expect: [crm.main]
+  - q: "Summarise customer Y: open tickets and unpaid invoices"
+    kind: multi
+    expect: [crm.main, erp.main]
+  - q: "What is the depreciation period for a heat pump?"
+    kind: abstention
+    expect: []

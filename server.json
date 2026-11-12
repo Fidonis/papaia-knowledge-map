@@ -1,0 +1,55 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "de.fidonis/papaia-knowledge-map",
+  "title": "Knowledge Map",
+  "description": "Knowledge-source directory for company assistants: routes information needs to the right system, role-trimmed and honest about gaps.",
+  "version": "0.1.0",
+  "websiteUrl": "https://fidonis.de",
+  "repository": {
+    "url": "https://github.com/Fidonis/papaia-knowledge-map",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "oci",
+      "identifier": "ghcr.io/fidonis/papaia-knowledge-map:0.1.0",
+      "transport": {
+        "type": "streamable-http",
+        "url": "http://localhost:8200/mcp"
+      },
+      "environmentVariables": [
+        {
+          "name": "OIDC_ISSUER_URL",
+          "description": "OIDC issuer / realm URL, e.g. https://kc.example.com/realms/myrealm",
+          "format": "string",
+          "isRequired": true
+        },
+        {
+          "name": "OIDC_AUDIENCE",
+          "description": "Expected aud claim of incoming access tokens, e.g. mcp-knowledge-map",
+          "format": "string",
+          "isRequired": true
+        },
+        {
+          "name": "KM_MAP_DIR",
+          "description": "Directory holding the rendered knowledge map (index.yaml + manifests/)",
+          "format": "string",
+          "isRequired": true
+        },
+        {
+          "name": "KM_EMBEDDING_API_URL",
+          "description": "OpenAI-compatible embeddings base URL; unset falls back to a lexical scorer",
+          "format": "string",
+          "isRequired": false
+        },
+        {
+          "name": "KM_EMBEDDING_API_KEY",
+          "description": "API key for the embeddings endpoint",
+          "format": "string",
+          "isRequired": false,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}
