@@ -1,0 +1,22 @@
+# Standalone deployment example. Inside papAIa the service is part of the
+# knowledge-map core profile instead — see the platform documentation.
+services:
+  knowledge-map-mcp:
+    build:
+      context: ..
+    image: ghcr.io/fidonis/papaia-knowledge-map:0.1.0
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      KM_MAP_DIR: /map
+      KM_TELEMETRY_DIR: /telemetry
+    volumes:
+      - ${KM_MAP_HOST_DIR:?point at the rendered map directory}:/map:ro
+      - knowledge-map-telemetry:/telemetry
+    ports:
+      - "${KM_HOST_IP:-127.0.0.1}:${KM_EXT_PORT:-8200}:8200"
+    security_opt: [no-new-privileges:true]
+
+volumes:
+  knowledge-map-telemetry:
