@@ -123,8 +123,7 @@ jobs:
           will overwrite manual changes.
 
           The list below covers the runtime Python dependencies bundled with
-          the `src/` server. Development-only dependencies and the demo
-          clients are excluded.
+          the `src/` server. Development-only dependencies are excluded.
 
           HEADER
             uv run --no-sync pip-licenses \
