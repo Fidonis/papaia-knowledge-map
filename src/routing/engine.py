@@ -65,6 +65,10 @@ class RoutingResult:
     abstention: bool
     abstention_reason: str | None
     ambiguous: list[str]
+    # Machine-readable abstention reason: no_visible_sources | no_match. The
+    # service layer refines no_match into no_match_unmapped when connected
+    # servers exist that no source declares.
+    abstention_code: str | None = None
     # True when the embedding backend failed and this request was ranked by
     # the lexical fallback: callers must know the scores are coarse, or an
     # outage turns into fleet-wide confident wrong answers.
@@ -124,6 +128,7 @@ class RoutingEngine:
                 abstention=True,
                 abstention_reason="no sources are visible to this caller",
                 ambiguous=[],
+                abstention_code="no_visible_sources",
             )
 
         k = max(1, k)
@@ -209,6 +214,7 @@ class RoutingEngine:
                 ),
                 ambiguous=[],
                 degraded=degraded,
+                abstention_code="no_match",
             )
 
         self._grade(ranked)

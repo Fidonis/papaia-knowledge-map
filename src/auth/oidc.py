@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+from collections.abc import Sequence
 from typing import Any
 
 import httpx
@@ -50,12 +51,16 @@ class OIDCValidator:
         self,
         *,
         issuer_url: str,
-        audience: str,
+        audience: str | Sequence[str],
         jwks_cache_ttl: int = 3600,
         roles_claim: str = "roles",
+        allowed_azp: Sequence[str] = (),
     ) -> None:
         self._issuer = issuer_url.rstrip("/")
-        self._audience = audience
+        self._audiences = frozenset([audience] if isinstance(audience, str) else audience)
+        if not self._audiences:
+            raise ValueError("at least one accepted audience is required")
+        self._allowed_azp = frozenset(allowed_azp)
         self._jwks_cache_ttl = jwks_cache_ttl
         self._roles_claim = roles_claim
         self._jwks: dict[str, Any] | None = None
@@ -93,17 +98,26 @@ class OIDCValidator:
                 token,
                 key,
                 algorithms=[alg],
-                audience=self._audience,
                 issuer=self._issuer,
-                # python-jose only validates aud/exp when the claims are
-                # present; a signed token WITHOUT them would otherwise pass
-                # the audience boundary and never expire.
-                options={"require_aud": True, "require_exp": True},
+                # python-jose only validates exp when the claim is present; a
+                # signed token WITHOUT it would never expire. The audience is
+                # checked below against the accepted SET (python-jose takes a
+                # single audience only, and its require_aud would silently
+                # re-enable its own single-audience check). A token without
+                # any aud yields an empty set there and is rejected.
+                options={"require_exp": True, "verify_aud": False},
             )
         except ExpiredSignatureError as exc:
             raise InvalidTokenError("token expired") from exc
         except JWTError as exc:
             raise InvalidTokenError(str(exc)) from exc
+
+        aud = claims.get("aud")
+        token_audiences = {aud} if isinstance(aud, str) else set(aud or [])
+        if not token_audiences & self._audiences:
+            raise InvalidTokenError("token audience is not accepted by this server")
+        if self._allowed_azp and claims.get("azp") not in self._allowed_azp:
+            raise InvalidTokenError("token was issued to a client that is not allowed here")
 
         typ = claims.get("typ")
         if typ is not None and typ not in _ALLOWED_TOKEN_TYPES:

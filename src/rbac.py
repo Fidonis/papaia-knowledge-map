@@ -17,16 +17,20 @@ from mapstore.models import ON_DENIED_ACKNOWLEDGE, Source
 _TOKEN_RE = re.compile(r"[\wäöüß]+", re.IGNORECASE | re.UNICODE)
 
 
-def split_by_visibility(store: MapStore, caller: Caller) -> tuple[list[Source], list[Source]]:
+def split_by_visibility(
+    store: MapStore, caller: Caller | None
+) -> tuple[list[Source], list[Source]]:
     """Visible sources and, separately, denied-but-acknowledgeable ones.
 
     Hidden entries (the default) are simply absent from both lists' downstream
     responses — the existence of a source can itself be sensitive information.
+    `caller=None` is the administrator's unrestricted view (management UI
+    only; never reachable over the MCP or REST surface).
     """
     visible: list[Source] = []
     acknowledged: list[Source] = []
     for source in store.sources.values():
-        if source.visible_to(caller.roles):
+        if caller is None or source.visible_to(caller.roles):
             visible.append(source)
         elif source.on_denied == ON_DENIED_ACKNOWLEDGE:
             acknowledged.append(source)
@@ -58,10 +62,21 @@ def visible_depends_on(source: Source, disclosable: set[str]) -> list[str]:
     return [dep for dep in source.depends_on if dep in disclosable]
 
 
-def sanitize_manifest(source: Source, disclosable: set[str]) -> dict:
-    """The raw manifest with hidden cross-references trimmed, for
-    describe_source — the one tool that returns the manifest verbatim."""
+def sanitize_manifest(
+    source: Source, disclosable: set[str], roles: frozenset[str] | None = None
+) -> dict:
+    """The raw manifest with hidden cross-references and access paths the
+    caller may not use trimmed, for describe_source — the one tool that
+    returns the manifest verbatim."""
     data = dict(source.raw)
+    if isinstance(data.get("access"), list) and roles is not None:
+        data["access"] = [
+            path
+            for path in data["access"]
+            if not (isinstance(path, dict) and path.get("required_roles"))
+            or set(path["required_roles"]) & roles
+        ]
+
     if data.get("not_covered"):
         trimmed = []
         for entry in data["not_covered"]:

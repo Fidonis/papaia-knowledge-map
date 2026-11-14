@@ -19,7 +19,20 @@ from typing import Any
 
 import yaml
 
-from .models import ON_DENIED_ACKNOWLEDGE, ON_DENIED_HIDDEN, NotCovered, Source, Topic
+from .models import (
+    KIND_REFERENCE,
+    KIND_SOURCE,
+    KINDS,
+    ON_DENIED_ACKNOWLEDGE,
+    ON_DENIED_HIDDEN,
+    VIA_MCP,
+    VIA_NONE,
+    VIAS,
+    AccessPath,
+    NotCovered,
+    Source,
+    Topic,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -83,6 +96,56 @@ def _parse_not_covered(value: Any) -> tuple[NotCovered, ...]:
     return tuple(entries)
 
 
+def _parse_access(source_id: str, kind: str, data: dict[str, Any]) -> tuple[AccessPath, ...]:
+    """Access paths, from the v0.2 list form or the v0.1 single-path form.
+
+    v0.1 manifests carry `access: {mcp_server, key_tools}` (or the two keys at
+    top level); they map onto one `mcp` path so older renderers keep working.
+    """
+    raw = data.get("access")
+    paths: list[AccessPath] = []
+    if isinstance(raw, list):
+        for item in raw:
+            if not isinstance(item, dict):
+                raise MapError(f"{source_id}: access entries must be mappings")
+            via = _text(item.get("via"), VIA_MCP) or VIA_MCP
+            if via not in VIAS:
+                raise MapError(f"{source_id}: unknown access path type {via!r}")
+            paths.append(
+                AccessPath(
+                    via=via,
+                    target=_text(item.get("target")) or None,
+                    key_tools=_tuple_of_str(item.get("key_tools")),
+                    collection=_text(item.get("collection")) or None,
+                    skills=_tuple_of_str(item.get("skills")),
+                    best_for=_text(item.get("best_for")),
+                    freshness=_text(item.get("freshness")),
+                    location=_text(item.get("location")),
+                    note=_text(item.get("note")),
+                    required_roles=_tuple_of_str(item.get("required_roles")),
+                )
+            )
+    else:
+        legacy = raw if isinstance(raw, dict) else {}
+        server = legacy.get("mcp_server") or data.get("mcp_server")
+        tools = _tuple_of_str(legacy.get("key_tools") or data.get("key_tools"))
+        if server or tools:
+            paths.append(
+                AccessPath(via=VIA_MCP, target=str(server) if server else None, key_tools=tools)
+            )
+    if kind == KIND_REFERENCE and not paths:
+        # A reference is by definition unreachable; say so explicitly so the
+        # caller never guesses a tool for it.
+        paths.append(
+            AccessPath(
+                via=VIA_NONE,
+                location=_text(data.get("location")),
+                note=_text(data.get("access_note")),
+            )
+        )
+    return tuple(paths)
+
+
 def parse_source(data: dict[str, Any]) -> Source:
     source_id = _text(data.get("id")).strip()
     if not source_id:
@@ -90,27 +153,28 @@ def parse_source(data: dict[str, Any]) -> Source:
     on_denied = _text(data.get("on_denied"), ON_DENIED_HIDDEN) or ON_DENIED_HIDDEN
     if on_denied not in (ON_DENIED_HIDDEN, ON_DENIED_ACKNOWLEDGE):
         raise MapError(f"{source_id}: unknown on_denied value {on_denied!r}")
-    access = data.get("access") or {}
+    kind = _text(data.get("kind"), KIND_SOURCE) or KIND_SOURCE
+    if kind not in KINDS:
+        raise MapError(f"{source_id}: unknown kind {kind!r}")
     return Source(
         id=source_id,
         system=_text(data.get("system"), source_id) or source_id,
+        kind=kind,
         coverage=_text(data.get("coverage")),
         description_human=_text(data.get("description_human")),
         topics=_parse_topics(data.get("topics")),
         not_covered=_parse_not_covered(data.get("not_covered")),
         example_queries=_tuple_of_str(data.get("example_queries")),
         counter_examples=_tuple_of_str(data.get("counter_examples")),
-        key_tools=_tuple_of_str(access.get("key_tools") or data.get("key_tools")),
-        mcp_server=(
-            str(access.get("mcp_server") or data.get("mcp_server"))
-            if (access.get("mcp_server") or data.get("mcp_server"))
-            else None
-        ),
+        access=_parse_access(source_id, kind, data),
         required_roles=_tuple_of_str(data.get("required_roles")),
         on_denied=on_denied,
         source_of_truth_for=_tuple_of_str(data.get("source_of_truth_for")),
         depends_on=_tuple_of_str(data.get("depends_on")),
         owner=_text(data.get("owner")),
+        undeclared=bool(data.get("undeclared", False)),
+        uses=_tuple_of_str(data.get("uses")),
+        delegate_when=_text(data.get("delegate_when")),
         content_hash=_text(data.get("content_hash")),
         generated_at=_parse_ts(data.get("generated_at")),
         valid_until=_parse_ts(data.get("valid_until")),

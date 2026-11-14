@@ -17,13 +17,21 @@ find_knowledge_source(need="escalation procedure for a service incident")
 The map answers with references, never with content — a directory, not a
 search engine.
 
-## Tools
+## Tools, resource, prompt
 
 | Tool | Purpose |
 |---|---|
-| `find_knowledge_source(need, domain?, k?)` | Rank the sources for a distilled information need. Returns match grades, reasoning, access hints, freshness — or a calibrated abstention when nothing fits. |
-| `describe_source(source_id)` | The full manifest of one source: coverage, explicit non-coverage, example queries, access path. |
-| `list_topics()` | Compact role-trimmed index of all usable sources. |
+| `find_knowledge_source(need, domain?, k?)` | Rank the sources for a distilled information need. Returns match grades, reasoning, every access path the caller may use with what it is best for, freshness — or an abstention with a machine-readable `abstention_code`. |
+| `plan_lookup(needs)` | Route the parts of a multi-subject question in one call; returns the routing per part and the combined access paths to enable. |
+| `find_agent(task)` | Rank agents (delegation targets) for a whole task — kept apart from the knowledge sources. |
+| `describe_source(source_id)` | The full manifest of one entry, access paths trimmed to the caller's roles. |
+| `list_topics()` | Compact role-trimmed index of all usable sources and agents, plus connected servers the map knows nothing about. |
+| `report_outcome(need, source_id, outcome, better_source_id?)` | Feedback after using a source: `answered`, `partial`, `empty` or `wrong_source`. Raw material for refinement suggestions. |
+
+| Resource / prompt | Purpose |
+|---|---|
+| `knowledge-map://index` | The role-trimmed index as compact plain text (< 2 KB for ~10 sources), for a system prompt. |
+| prompt `navigator` | The working rules for an assistant that answers through the map, so every client follows the same loop. |
 
 ## Design rules
 
@@ -56,13 +64,25 @@ The server reads a rendered map from `KM_MAP_DIR`:
 
 ```
 <KM_MAP_DIR>/index.yaml            # compact topic index
-<KM_MAP_DIR>/manifests/<id>.yaml   # one manifest per source
+<KM_MAP_DIR>/manifests/<id>.yaml   # one manifest per entry
 ```
 
-A manifest (unknown keys are tolerated):
+Every entry has a `kind`:
+
+| kind | What | Routed by |
+|---|---|---|
+| `source` (default) | A knowledge source — where information lives | `find_knowledge_source` |
+| `reference` | A place where information lives that no tool reaches (a file share without a connector, a paper archive). Results tell the caller to name the location and call nothing. | `find_knowledge_source` |
+| `mcp` | A connected MCP server, inventoried from the chat client's configuration. With `undeclared: true` (no source describes it) it is routed as an *unverified* last hint, or only named in `no_match_unmapped` abstentions (`KM_ROUTE_UNDECLARED=false`). | see left |
+| `agent` | A delegation target bundling access paths and instructions, in the chat client or over Agent2Agent | `find_agent` |
+
+A source can be reachable over **several access paths** — the wiki live over
+its MCP server *and* as a snapshot in the vector index. Each path says what it
+is best for; paths may narrow visibility with their own `required_roles`:
 
 ```yaml
 id: wiki.main
+kind: source
 system: "Company Wiki"
 coverage: "Process documentation, onboarding, error-code knowledge; since 2021"
 topics:
@@ -74,19 +94,93 @@ counter_examples: ["revenue of customer X"]
 required_roles: [user]          # realm roles that may see this entry
 on_denied: hidden               # hidden (default) | acknowledge
 source_of_truth_for: [org.processes]
-mcp_server: wiki
-key_tools: [search_pages, get_page]
+access:
+  - via: mcp                    # mcp | rag | a2a | none
+    target: MediaWiki           # MCP server name / Agent Card URL
+    key_tools: [search_pages, get_page]
+    best_for: "current pages, exact titles"
+    freshness: live
+  - via: rag
+    target: Qdrant
+    collection: wiki
+    key_tools: [search_collection_by_text]
+    best_for: "semantic search across all pages"
+    freshness: "nightly snapshot"
+    required_roles: [staff]     # optional, narrows this path only
 content_hash: "sha256:…"
 generated_at: 2026-11-13T02:10:00Z
 valid_until: 2026-11-20T02:10:00Z
 ```
+
+An agent reachable over Agent2Agent:
+
+```yaml
+id: agent.offers
+kind: agent
+system: "Offer assistant"
+coverage: "Prepares customer offers: checks customer status, fetches prices"
+delegate_when: "the user wants an offer drafted"
+uses: [CRM, ERP]
+required_roles: [sales]
+access:
+  - { via: a2a, target: "https://agents.example.org/offers/.well-known/agent-card.json",
+      skills: [draft_offer] }
+```
+
+The v0.1 single-path form (`mcp_server` + `key_tools`, top level or under
+`access:`) is still read and becomes one `mcp` path.
+
+## Abstentions and the no-harm contract
+
+The map orders a caller's options; it never narrows them.
+
+| `abstention_code` | Meaning | Expected caller behaviour |
+|---|---|---|
+| `no_match` | No mapped source covers the need | Say the information is not available in the connected systems — final |
+| `no_match_unmapped` | No mapped source covers it, but `unmapped_servers` are connected that describe nothing | Try those before concluding |
+| `no_visible_sources` | This account may see no source | Say access is missing, not that the information does not exist |
+
+`degraded: true` (embedding backend down, lexical fallback) likewise allows
+broader searching.
+
+## Integrating other assistants
+
+Any MCP client or server — a team assistant, a bot, a workflow engine — can
+use the map **with the identity of its user**, never with a service account:
+the map must not become a way around role trimming.
+
+1. **Identity.** Either exchange the user's token for one with this server's
+   audience (OAuth 2.0 Token Exchange, RFC 8693 — in Keycloak: enable token
+   exchange on the calling client and grant it the `mcp-knowledge-map`
+   audience), or list the calling resource server's audience in
+   `OIDC_AUDIENCE` (comma-separated) so its users' tokens are accepted here.
+   `OIDC_ALLOWED_AZP` restricts tokens to named clients.
+2. **Surface.** MCP at `MCP_PATH`, or REST with the same bearer:
+
+   | Method | Path | Body |
+   |---|---|---|
+   | POST | `/api/v1/route` | `{"need": "...", "domain"?: "...", "k"?: 4}` |
+   | POST | `/api/v1/plan` | `{"needs": ["...", "..."]}` |
+   | POST | `/api/v1/agents` | `{"task": "..."}` |
+   | GET | `/api/v1/topics` | — |
+   | GET | `/api/v1/sources/{id}` | — |
+   | POST | `/api/v1/outcome` | `{"need", "source_id", "outcome", "better_source_id"?}` |
+
+3. **Contract.** Send a distilled need, not the raw question; use only the
+   returned access paths and `key_tools`; call nothing for a `reference`;
+   honour `abstention_code`; report the outcome afterwards (best effort).
+
+A server built on FastMCP can mount the map as a proxied sub-server and
+forward the user's bearer per request; the map then appears inside the
+assistant's own tool list.
 
 ## Configuration
 
 | Variable | Default | Meaning |
 |---|---|---|
 | `OIDC_ISSUER_URL` | — (required) | Issuer / realm URL |
-| `OIDC_AUDIENCE` | — (required) | Expected `aud` claim |
+| `OIDC_AUDIENCE` | — (required) | Accepted `aud` value(s), comma-separated |
+| `OIDC_ALLOWED_AZP` | — | Accept only tokens issued to these clients (comma-separated) |
 | `OIDC_JWKS_CACHE_TTL` | `3600` | JWKS cache, seconds |
 | `OIDC_ROLES_CLAIM` | `roles` | Flat claim carrying realm roles (`realm_access.roles` fallback) |
 | `KM_MAP_DIR` | `/map` | Rendered map directory (read-only) |
@@ -94,11 +188,56 @@ valid_until: 2026-11-20T02:10:00Z
 | `KM_EMBEDDING_API_KEY` | — | Key for that endpoint |
 | `KM_EMBEDDING_MODEL` | `nomic-embed-text` | Embedding model name |
 | `KM_ABSTENTION_THRESHOLD` | `0.25` | Relevance floor below which the server abstains |
+| `KM_LEXICAL_ABSTENTION_THRESHOLD` | `0.2` | The same floor for the lexical fallback |
 | `KM_AMBIGUITY_MARGIN` | `0.05` | Top-2 margin reported as ambiguous |
 | `KM_DEFAULT_K` / `KM_MAX_K` | `4` / `8` | Result list size |
-| `KM_TELEMETRY_DIR` | — | JSONL routing telemetry (role-hash only, no identifiers); unset → off |
+| `KM_ROUTE_UNDECLARED` | `true` | Route undeclared MCP servers as unverified candidates |
+| `KM_TELEMETRY_DIR` | — | JSONL routing telemetry and refinement state; unset → off |
+| `KM_TELEMETRY_RETENTION_DAYS` | `30` | Raw records older than this are deleted; `0` disables telemetry |
+| `KM_LEARNING_MODE` | `aggregate` | `off` (no need texts kept), `aggregate`, `full` |
+| `KM_REFINE_MIN_OCCURRENCES` / `KM_REFINE_MIN_PROFILES` | `5` / `3` | Support a refinement candidate needs |
+| `KM_REFINE_MAX_LEARNED_EXAMPLES` | `10` | Cap on learned example queries per source |
+| `KM_ADMIN_TOKEN` | — | Bearer for the admin API; unset → admin API absent |
+| `KM_GOLDSET_PATH` | — | Gold set used by the admin API (evaluation, counter-checks) |
 | `MCP_HOST` / `MCP_PORT` / `MCP_PATH` | `0.0.0.0` / `8200` / `/mcp` | Transport (streamable-http) |
 | `LOG_LEVEL` | `INFO` | Logging |
+
+## Admin API
+
+For a management interface; guarded by `KM_ADMIN_TOKEN` (not OIDC — the
+caller is the management service, which checks its administrators and audits
+on its own side). Absent unless the token is set.
+
+| Method | Path | Returns |
+|---|---|---|
+| GET | `/admin/api/map` | Every entry, unrestricted, plus effective settings |
+| POST | `/admin/api/simulate` | Routing and agents for `{"need", "roles": [...] \| null}` — not recorded |
+| GET | `/admin/api/stats?days=14` | Telemetry aggregates; needs below 3 occurrences never appear |
+| GET | `/admin/api/goldset` | The configured gold set |
+| POST | `/admin/api/eval` | Gold-set run (all / development / held-out), appended to the history |
+| GET | `/admin/api/eval/history` | Past runs |
+| GET | `/admin/api/suggestions?days=28` | Refinement suggestions with evidence and counter-check |
+| POST | `/admin/api/suggestions/{id}/decision` | `{"decision": "accepted" \| "rejected"}` |
+
+## Refinement
+
+The map improves from use, but never by itself. Weekly (or on demand) the
+server mines its telemetry and outcome reports for five kinds of
+**suggestions**: example queries, delimitations (`not_covered` with
+`instead`), source-of-truth decisions, declarations for undeclared servers,
+and new gold questions. An administrator accepts or rejects each; accepted
+ones become operator overrides at render time.
+
+Guardrails: minimum support from several distinct role profiles (one user
+cannot mint a suggestion), masking of mail addresses, phone and long numbers,
+an injection screen, a cap on learned examples per source, a counter-check
+against the development part of the gold set (a held-out 30 % stays
+untouched), and rejected suggestions never return.
+
+Need texts are personal data as soon as they derive from user questions:
+keep the retention short, choose `KM_LEARNING_MODE=off` where needs must not
+be stored at all, and list the telemetry in your record of processing
+activities.
 
 ## Running
 
@@ -116,9 +255,11 @@ Or via container: see `docker/docker-compose.yml`. `/health` is auth-exempt.
 ## Evaluation
 
 Routing quality is deployment-specific — measure it, do not assume it.
-`eval/` ships a gold-set format (question → expected sources) and a runner
-that reports Hit@k, completeness for multi-source questions and abstention
-precision against a configured embedder:
+`eval/` ships a gold-set format (question → expected sources, optionally the
+role set to ask as) and a runner that routes every question exactly as a
+caller would and reports Hit@1/Hit@3, completeness for multi-source
+questions, MRR and abstention precision/recall/F1 — for ten or more questions
+also split into development and held-out parts:
 
 ```sh
 cd src && uv run python ../eval/run_eval.py ../eval/goldenset.example.yaml
