@@ -23,10 +23,15 @@ search engine.
 |---|---|
 | `find_knowledge_source(need, domain?, k?)` | Rank the sources for a distilled information need. Returns match grades, reasoning, every access path the caller may use with what it is best for, freshness — or an abstention with a machine-readable `abstention_code`. |
 | `plan_lookup(needs)` | Route the parts of a multi-subject question in one call; returns the routing per part and the combined access paths to enable. |
-| `find_agent(task)` | Rank agents (delegation targets) for a whole task — kept apart from the knowledge sources. |
+| `find_agent(task)` | Rank agents (delegation targets) for a whole task — kept apart from the knowledge sources. An agent's `uses` lists only servers and entries the caller may know exist. |
 | `describe_source(source_id)` | The full manifest of one entry, access paths trimmed to the caller's roles. |
 | `list_topics()` | Compact role-trimmed index of all usable sources and agents, plus connected servers the map knows nothing about. |
 | `report_outcome(need, source_id, outcome, better_source_id?)` | Feedback after using a source: `answered`, `partial`, `empty` or `wrong_source`. Raw material for refinement suggestions. |
+
+Input limits are the same on every surface: `need`, `domain` and `task` at
+most 500 characters, ids at most 200, at most 20 needs per `plan_lookup`,
+`k` an integer. MCP tools answer a violation with a tool error, REST with
+400; REST bodies over 16 KB get 413.
 
 | Resource / prompt | Purpose |
 |---|---|
@@ -158,12 +163,14 @@ Rules the server applies:
   extra keys are discarded. Free text cannot reach the model through it.
 - Callers who cannot see an entry get no label: `acknowledge` stubs carry
   only the source id, system name and required roles.
-- Governance metadata itself (owner roles, record-of-processing references,
-  data subjects, review dates, retention, add-on `governance_proposal`
-  blocks) belongs in the operator's governance file, not in manifests. Should
-  a manifest carry such keys anyway, they are stripped from `describe_source`,
-  the REST API and the admin map view, and they never feed the routing text,
-  the topic index or `list_topics`.
+- Governance metadata itself (classification and personal data as entered by
+  the operator, data subjects, record-of-processing references, exceptions,
+  add-on `governance_proposal` blocks) belongs in the operator's governance
+  file, not in manifests. Should a manifest carry such keys anyway — or any
+  key starting with `governance`, or the renderer's wiring facts
+  `chat_menu`, `static_credentials`, `model` — they are stripped from
+  `describe_source`, the REST API and the admin map view, and they never
+  feed the routing text, the topic index or `list_topics`.
 
 ## Abstentions and the no-harm contract
 
@@ -232,7 +239,7 @@ assistant's own tool list.
 | `KM_LEARNING_MODE` | `aggregate` | `off`: no need texts kept; `aggregate`: need texts masked when written, timestamps at day precision; `full`: need texts verbatim, full timestamps |
 | `KM_REFINE_MIN_OCCURRENCES` / `KM_REFINE_MIN_PROFILES` | `5` / `3` | Support a refinement candidate needs |
 | `KM_REFINE_MAX_LEARNED_EXAMPLES` | `10` | Cap on learned example queries per source |
-| `KM_ADMIN_TOKEN` | — | Bearer for the admin API; unset → admin API absent |
+| `KM_ADMIN_TOKEN` | — | Bearer for the admin API, at least 24 random characters (e.g. `openssl rand -hex 32`); unset, shorter or placeholder-like (`CHANGE_ME`, `GENERATE_…`) → admin API absent, with a log line |
 | `KM_GOLDSET_PATH` | — | Gold set used by the admin API (evaluation, counter-checks) |
 | `MCP_HOST` / `MCP_PORT` / `MCP_PATH` | `0.0.0.0` / `8200` / `/mcp` | Transport (streamable-http) |
 | `LOG_LEVEL` | `INFO` | Logging |
@@ -241,18 +248,36 @@ assistant's own tool list.
 
 For a management interface; guarded by `KM_ADMIN_TOKEN` (not OIDC — the
 caller is the management service, which checks its administrators and audits
-on its own side). Absent unless the token is set.
+on its own side). Absent unless a usable token is set (see
+`KM_ADMIN_TOKEN`).
 
 | Method | Path | Returns |
 |---|---|---|
 | GET | `/admin/api/map` | Every entry, unrestricted (governance keys stripped, handling label kept), plus effective settings |
 | POST | `/admin/api/simulate` | Routing and agents for `{"need", "roles": [...] \| null}` — not recorded |
-| GET | `/admin/api/stats?days=14` | Telemetry aggregates; needs below 3 occurrences never appear |
+| GET | `/admin/api/stats?days=14` | Telemetry aggregates plus the `telemetry` block below; an unmatched need appears only with at least 3 occurrences from at least `KM_REFINE_MIN_PROFILES` distinct role profiles |
 | GET | `/admin/api/goldset` | The configured gold set |
 | POST | `/admin/api/eval` | Gold-set run (all / development / held-out), appended to the history |
 | GET | `/admin/api/eval/history` | Past runs |
 | GET | `/admin/api/suggestions?days=28` | Refinement suggestions with evidence and counter-check |
 | POST | `/admin/api/suggestions/{id}/decision` | `{"decision": "accepted" \| "rejected"}` |
+
+`/admin/api/stats` and `/admin/api/suggestions` carry the rules the telemetry
+runs under, so a management UI can show them next to the data:
+
+```json
+"telemetry": {
+  "enabled": true,
+  "learning_mode": "aggregate",
+  "retention_days": 30,
+  "min_profiles": 3,
+  "min_occurrences": 5
+}
+```
+
+The `settings` of `/admin/api/map` carry the same values as
+`learning_mode`, `telemetry_retention_days`, `refine_min_profiles` and
+`refine_min_occurrences`.
 
 ## Refinement
 
@@ -270,10 +295,13 @@ against the development part of the gold set (a held-out 30 % stays
 untouched), and rejected suggestions never return.
 
 Need texts are personal data as soon as they derive from user questions.
-In the default `aggregate` mode they are masked before they are written
-(mail addresses, phone numbers, IBAN-like strings, long digit runs) and
-records keep the day only, not the time; callers appear only as a hash over
-their role set. That is pseudonymised, aggregated material — masking catches
+In the default `aggregate` mode need and domain texts are masked before they
+are written (mail addresses, phone numbers, IBAN-like strings, long digit
+runs) and records keep the day only, not the time; `off` keeps neither text.
+Callers appear only as a keyed hash (HMAC-SHA256) over their role set; the
+key is a random salt created per installation in the telemetry directory
+(`telemetry-salt`, mode 0600) — keep it with the records, delete it to make
+old hashes unlinkable to new ones. That is pseudonymised, aggregated material — masking catches
 common patterns, not every name. Keep the retention short, choose
 `KM_LEARNING_MODE=off` where needs must not be stored at all, reserve `full`
 for short, deliberate analysis periods, and list the telemetry in your record

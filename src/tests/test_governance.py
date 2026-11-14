@@ -23,6 +23,7 @@ from tests.test_refine import _outcomes, _write
 from tests.test_service import CALENDAR, ERP, WIKI, as_roles, service_for
 
 SECRET = "zebraquokka"  # a token that must never surface anywhere
+ADMIN = "k7Qp2vXw9rLs4TzN8mHc3bJd"
 
 GOVERNED = source_dict(
     "dms.contracts",
@@ -37,7 +38,6 @@ GOVERNED = source_dict(
     governance_notes=SECRET,
     ropa_ref=SECRET,
     data_subjects=[SECRET],
-    retention=SECRET,
     access=[{"via": "mcp", "target": "DMS", "key_tools": ["search"],
              "classification": SECRET, "governance": {"x": SECRET}}],
 )
@@ -85,7 +85,7 @@ def test_describe_strips_governance_and_keeps_only_the_label(make_map):
     data = svc.describe(as_roles("staff"), "dms.contracts")
     assert data["handling"] == {"classification": "confidential", "personal_data": "ordinary"}
     for key in ("governance", "governance_proposal", "governance_notes", "ropa_ref",
-                "data_subjects", "retention"):
+                "data_subjects"):
         assert key not in data
     assert data["access"] == [{"via": "mcp", "target": "DMS", "key_tools": ["search"]}]
     assert SECRET not in json.dumps(data, default=str)
@@ -163,11 +163,11 @@ def test_admin_map_view_strips_governance(tmp_path):
     settings = replace(
         Settings(oidc_issuer_url="https://kc.test", oidc_audiences=("km",)),
         map_dir=str(map_dir),
-        admin_token="admin-token",
+        admin_token=ADMIN,
     )
     with TestClient(create_app(settings)) as client:
         response = client.get("/admin/api/map",
-                              headers={"authorization": "Bearer admin-token"})
+                              headers={"authorization": f"Bearer {ADMIN}"})
     assert response.status_code == 200
     entries = {e["id"]: e for e in response.json()["entries"]}
     assert entries["dms.contracts"]["handling"] == {

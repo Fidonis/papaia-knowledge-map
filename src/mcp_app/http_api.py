@@ -7,8 +7,13 @@
              (KM_ADMIN_TOKEN), not by OIDC: the caller is the management
              service, which checks the administrator role and audits on its
              own side. Without a configured token the admin API does not
-             exist (404). It exposes the unrestricted map, aggregates of the
-             telemetry and never a raw need text below the aggregation floor.
+             exist (404); so does a token that is too short or looks like a
+             placeholder. It exposes the unrestricted map, aggregates of the
+             telemetry and never a raw need text below the aggregation floor
+             or from fewer role profiles than a refinement suggestion needs.
+
+Request bodies are capped at 16 KB; text arguments at the service's limits
+(400 on violation, 413 on an oversized body).
 """
 
 from __future__ import annotations
@@ -24,11 +29,12 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
+from config import admin_token_problem
 from evaluation import GoldsetError, evaluate_split, load_goldset
 from masking import mask
 from rbac import strip_governance
 from refine import Refiner
-from service import MapService, Viewer
+from service import MAX_ID_LEN, InputError, MapService, Viewer
 
 from .middleware import STATE_CALLER
 
@@ -37,11 +43,26 @@ logger = logging.getLogger(__name__)
 # Needs below this many occurrences never leave the server, even aggregated.
 AGGREGATION_FLOOR = 3
 EVAL_HISTORY_FILE = "eval-history.jsonl"
+MAX_BODY_BYTES = 16 * 1024
+
+
+class _BodyTooLarge(Exception):
+    pass
 
 
 async def _json_body(request: Request) -> dict:
+    declared = request.headers.get("content-length")
+    if declared and declared.isdigit() and int(declared) > MAX_BODY_BYTES:
+        raise _BodyTooLarge
+    chunks: list[bytes] = []
+    size = 0
+    async for chunk in request.stream():
+        size += len(chunk)
+        if size > MAX_BODY_BYTES:
+            raise _BodyTooLarge
+        chunks.append(chunk)
     try:
-        body = await request.json()
+        body = json.loads(b"".join(chunks) or b"null")
     except (ValueError, UnicodeDecodeError):
         return {}
     return body if isinstance(body, dict) else {}
@@ -51,6 +72,33 @@ def _bad(message: str, status: int = 400) -> JSONResponse:
     return JSONResponse({"error": message}, status_code=status)
 
 
+def _handled(handler):
+    """Map input errors to 400 and oversized bodies to 413."""
+
+    async def wrapper(request: Request) -> Response:
+        try:
+            return await handler(request)
+        except _BodyTooLarge:
+            return _bad(f"request body exceeds {MAX_BODY_BYTES} bytes", 413)
+        except InputError as exc:
+            return _bad(str(exc))
+
+    return wrapper
+
+
+def telemetry_settings(service: MapService) -> dict:
+    """What the telemetry keeps and when it may surface — shown next to every
+    telemetry-derived view so administrators see the rules with the data."""
+    settings = service.settings
+    return {
+        "enabled": service.telemetry.enabled,
+        "learning_mode": settings.learning_mode,
+        "retention_days": settings.telemetry_retention_days,
+        "min_profiles": settings.refine_min_profiles,
+        "min_occurrences": settings.refine_min_occurrences,
+    }
+
+
 # ------------------------------------------------------------------ REST v1
 def rest_routes(service: MapService) -> list[Route]:
     def viewer(request: Request) -> Viewer:
@@ -58,33 +106,23 @@ def rest_routes(service: MapService) -> list[Route]:
 
     async def route(request: Request) -> Response:
         body = await _json_body(request)
-        need = body.get("need")
-        if not isinstance(need, str) or not need.strip():
-            return _bad("need is required")
-        k = body.get("k")
         return JSONResponse(
             await service.route(
                 viewer(request),
-                need,
+                body.get("need"),
                 body.get("domain"),
-                k if isinstance(k, int) else None,
+                body.get("k"),
                 channel="rest",
             )
         )
 
     async def plan(request: Request) -> Response:
         body = await _json_body(request)
-        needs = body.get("needs")
-        if not isinstance(needs, list) or not all(isinstance(n, str) for n in needs) or not needs:
-            return _bad("needs must be a non-empty list of strings")
-        return JSONResponse(await service.plan(viewer(request), needs, channel="rest"))
+        return JSONResponse(await service.plan(viewer(request), body.get("needs"), channel="rest"))
 
     async def agents(request: Request) -> Response:
         body = await _json_body(request)
-        task = body.get("task")
-        if not isinstance(task, str) or not task.strip():
-            return _bad("task is required")
-        return JSONResponse(await service.find_agent(viewer(request), task))
+        return JSONResponse(await service.find_agent(viewer(request), body.get("task")))
 
     async def topics(request: Request) -> Response:
         return JSONResponse(service.topics(viewer(request)))
@@ -97,24 +135,23 @@ def rest_routes(service: MapService) -> list[Route]:
         for key in ("need", "source_id", "outcome"):
             if not isinstance(body.get(key), str):
                 return _bad(f"{key} is required")
-        better = body.get("better_source_id")
         return JSONResponse(
             service.record_outcome(
                 viewer(request),
                 body["need"],
                 body["source_id"],
                 body["outcome"],
-                better if isinstance(better, str) else None,
+                body.get("better_source_id"),
             )
         )
 
     return [
-        Route("/api/v1/route", route, methods=["POST"]),
-        Route("/api/v1/plan", plan, methods=["POST"]),
-        Route("/api/v1/agents", agents, methods=["POST"]),
-        Route("/api/v1/topics", topics, methods=["GET"]),
-        Route("/api/v1/sources/{source_id}", describe, methods=["GET"]),
-        Route("/api/v1/outcome", outcome, methods=["POST"]),
+        Route("/api/v1/route", _handled(route), methods=["POST"]),
+        Route("/api/v1/plan", _handled(plan), methods=["POST"]),
+        Route("/api/v1/agents", _handled(agents), methods=["POST"]),
+        Route("/api/v1/topics", _handled(topics), methods=["GET"]),
+        Route("/api/v1/sources/{source_id}", _handled(describe), methods=["GET"]),
+        Route("/api/v1/outcome", _handled(outcome), methods=["POST"]),
     ]
 
 
@@ -129,6 +166,7 @@ def summarize(service: MapService, days: int) -> dict:
     outcomes: Counter = Counter()
     channels: Counter = Counter()
     unmatched: dict[str, dict] = {}
+    min_profiles = service.settings.refine_min_profiles
     for rec in service.telemetry.events(days=days):
         day = str(rec.get("ts", ""))[:10]
         if rec.get("event") == "outcome":
@@ -161,6 +199,7 @@ def summarize(service: MapService, days: int) -> dict:
     return {
         "window_days": days,
         "telemetry_enabled": service.telemetry.enabled,
+        "telemetry": telemetry_settings(service),
         "totals": {
             "requests": total,
             "abstention_rate": round(abst / total, 3) if total else None,
@@ -181,7 +220,9 @@ def summarize(service: MapService, days: int) -> dict:
                     "code": v["code"],
                 }
                 for v in unmatched.values()
-                if v["count"] >= AGGREGATION_FLOOR
+                # One profile (one user, or one attacker) never surfaces a
+                # need text, however often it repeats it.
+                if v["count"] >= AGGREGATION_FLOOR and len(v["profiles"]) >= min_profiles
             ),
             key=lambda v: -v["count"],
         )[:20],
@@ -192,18 +233,24 @@ def admin_routes(service: MapService) -> list[Route]:
     settings = service.settings
     state_dir = service.telemetry.directory
     refiner = Refiner(service, decisions_dir=state_dir)
+    problem = admin_token_problem(settings.admin_token)
+    token = None if problem else (settings.admin_token or "").strip()
+    if problem and settings.admin_token is not None:
+        logger.warning("admin API disabled: KM_ADMIN_TOKEN is %s", problem)
 
     def authorized(request: Request) -> bool:
-        if not settings.admin_token:
+        if not token:
             return False
         header = request.headers.get("authorization", "")
         if not header.lower().startswith("bearer "):
             return False
-        return hmac.compare_digest(header[7:].strip().encode(), settings.admin_token.encode())
+        return hmac.compare_digest(header[7:].strip().encode(), token.encode())
 
     def guarded(handler):
+        handler = _handled(handler)
+
         async def wrapper(request: Request) -> Response:
-            if not settings.admin_token:
+            if not token:
                 return _bad("not_found", 404)
             if not authorized(request):
                 return JSONResponse(
@@ -236,10 +283,13 @@ def admin_routes(service: MapService) -> list[Route]:
     async def simulate(request: Request) -> Response:
         body = await _json_body(request)
         need = body.get("need")
-        if not isinstance(need, str) or not need.strip():
-            return _bad("need is required")
         roles = body.get("roles")
-        viewer = Viewer(roles=None if roles is None else frozenset(str(r) for r in roles))
+        if roles is not None and (
+            not isinstance(roles, list)
+            or not all(isinstance(r, str) and 0 < len(r) <= MAX_ID_LEN for r in roles)
+        ):
+            return _bad("roles must be null or a list of role names")
+        viewer = Viewer(roles=None if roles is None else frozenset(roles))
         routed = await service.route(viewer, need, body.get("domain"), body.get("k"), record=False)
         agents = await service.find_agent(viewer, need, k=2)
         return JSONResponse({**routed, "agents": agents["agents"]})
@@ -309,7 +359,13 @@ def admin_routes(service: MapService) -> list[Route]:
         except (ValueError, GoldsetError) as exc:
             return _bad(str(exc), 422)
         items = await refiner.suggestions(days, questions)
-        return JSONResponse({"suggestions": items, "learning_mode": settings.learning_mode})
+        return JSONResponse(
+            {
+                "suggestions": items,
+                "learning_mode": settings.learning_mode,
+                "telemetry": telemetry_settings(service),
+            }
+        )
 
     async def decide(request: Request) -> Response:
         body = await _json_body(request)
@@ -339,6 +395,8 @@ def _public_settings(settings) -> dict:
         "route_undeclared": settings.route_undeclared,
         "telemetry_retention_days": settings.telemetry_retention_days,
         "learning_mode": settings.learning_mode,
+        "refine_min_profiles": settings.refine_min_profiles,
+        "refine_min_occurrences": settings.refine_min_occurrences,
         "embedder": "api" if settings.embedding_api_url else "lexical",
         "embedding_model": settings.embedding_model if settings.embedding_api_url else None,
         "audiences": list(settings.oidc_audiences),

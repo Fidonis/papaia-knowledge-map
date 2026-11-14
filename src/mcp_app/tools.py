@@ -10,10 +10,11 @@ from __future__ import annotations
 import logging
 
 from fastmcp import FastMCP
+from fastmcp.exceptions import ToolError
 from fastmcp.server.dependencies import get_http_request
 
 from auth.models import Caller
-from service import NAVIGATOR_PROMPT, MapService, Viewer
+from service import NAVIGATOR_PROMPT, InputError, MapService, Viewer
 
 from .middleware import STATE_CALLER
 
@@ -28,6 +29,22 @@ def _viewer() -> Viewer:
     if caller is None:  # pragma: no cover — middleware guarantees this
         raise RuntimeError("request reached tools without an authenticated caller")
     return Viewer.of(caller)
+
+
+def _checked(call):
+    """Run a service call; input validation errors become tool errors with
+    the validation message (the same limits the REST API answers with 400)."""
+    try:
+        return call()
+    except InputError as exc:
+        raise ToolError(str(exc)) from exc
+
+
+async def _checked_async(call):
+    try:
+        return await call()
+    except InputError as exc:
+        raise ToolError(str(exc)) from exc
 
 
 def register_tools(mcp: FastMCP, service: MapService) -> None:
@@ -49,7 +66,7 @@ def register_tools(mcp: FastMCP, service: MapService) -> None:
     async def find_knowledge_source(
         need: str, domain: str | None = None, k: int | None = None
     ) -> dict:
-        return await service.route(_viewer(), need, domain, k)
+        return await _checked_async(lambda: service.route(_viewer(), need, domain, k))
 
     @mcp.tool(
         annotations=_READ_ONLY,
@@ -61,7 +78,7 @@ def register_tools(mcp: FastMCP, service: MapService) -> None:
         ),
     )
     async def plan_lookup(needs: list[str]) -> dict:
-        return await service.plan(_viewer(), needs)
+        return await _checked_async(lambda: service.plan(_viewer(), needs))
 
     @mcp.tool(
         annotations=_READ_ONLY,
@@ -73,7 +90,7 @@ def register_tools(mcp: FastMCP, service: MapService) -> None:
         ),
     )
     async def find_agent(task: str, k: int | None = None) -> dict:
-        return await service.find_agent(_viewer(), task, k)
+        return await _checked_async(lambda: service.find_agent(_viewer(), task, k))
 
     @mcp.tool(
         annotations=_READ_ONLY,
@@ -84,7 +101,7 @@ def register_tools(mcp: FastMCP, service: MapService) -> None:
         ),
     )
     async def describe_source(source_id: str) -> dict:
-        return service.describe(_viewer(), source_id)
+        return _checked(lambda: service.describe(_viewer(), source_id))
 
     @mcp.tool(
         annotations=_READ_ONLY,
@@ -113,7 +130,11 @@ def register_tools(mcp: FastMCP, service: MapService) -> None:
         outcome: str,
         better_source_id: str | None = None,
     ) -> dict:
-        return service.record_outcome(_viewer(), need, source_id, outcome, better_source_id)
+        return _checked(
+            lambda: service.record_outcome(
+                _viewer(), need, source_id, outcome, better_source_id
+            )
+        )
 
     @mcp.resource(
         "knowledge-map://index",

@@ -16,7 +16,7 @@ from config import Settings
 from mcp_app.server import create_app
 from tests.test_service import ARCHIVE, CALENDAR, ERP, OFFER_AGENT, WIKI
 
-ADMIN = "s3cret-admin-token"
+ADMIN = "k7Qp2vXw9rLs4TzN8mHc3bJd"
 
 
 @pytest.fixture
@@ -46,16 +46,18 @@ def app_client(tmp_path, monkeypatch):
     monkeypatch.setattr(OIDCValidator, "validate", fake_validate)
 
     def make(**overrides) -> TestClient:
-        settings = replace(
-            Settings(oidc_issuer_url="https://kc.test", oidc_audiences=("km",)),
-            map_dir=str(map_dir),
-            telemetry_dir=str(tmp_path / "telemetry"),
-            goldset_path=str(gold),
-            abstention_threshold=0.2,
-            lexical_abstention_threshold=0.2,
-            refine_min_occurrences=2,
-            refine_min_profiles=1,
+        params = {
+            "map_dir": str(map_dir),
+            "telemetry_dir": str(tmp_path / "telemetry"),
+            "goldset_path": str(gold),
+            "abstention_threshold": 0.2,
+            "lexical_abstention_threshold": 0.2,
+            "refine_min_occurrences": 2,
+            "refine_min_profiles": 1,
             **overrides,
+        }
+        settings = replace(
+            Settings(oidc_issuer_url="https://kc.test", oidc_audiences=("km",)), **params
         )
         return TestClient(create_app(settings))
 

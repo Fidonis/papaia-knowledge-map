@@ -60,25 +60,23 @@ VIAS = (VIA_MCP, VIA_RAG, VIA_A2A, VIA_NONE)
 CLASSIFICATIONS = ("public", "internal", "confidential", "strictly_confidential", "unclassified")
 PERSONAL_DATA = ("none", "ordinary", "special", "criminal", "unknown")
 
-# Manifest keys that carry governance data. Full governance metadata lives in
-# the operator's governance file and never reaches this server's responses;
-# should a manifest carry it anyway, these keys are stripped from every
-# serialised view. `handling` is rebuilt from its validated form.
+# Manifest keys that carry governance data. Governance metadata lives in the
+# operator's governance file and never reaches this server's responses; should
+# a manifest carry it anyway, these keys — and any key starting with
+# `governance` — are stripped from every serialised view. `handling` is
+# rebuilt from its validated form. `chat_menu`, `static_credentials` and
+# `model` are wiring facts the renderer keeps for its own findings.
 GOVERNANCE_KEYS = frozenset(
     {
-        "governance",
-        "governance_proposal",
         "handling",
         "classification",
         "personal_data",
         "data_subjects",
         "ropa_ref",
-        "retention",
-        "downgrade_reason",
-        "reviewed_at",
-        "reviewed_by_role",
-        "assessed_by_role",
         "exceptions",
+        "chat_menu",
+        "static_credentials",
+        "model",
     }
 )
 

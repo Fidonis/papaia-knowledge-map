@@ -65,10 +65,11 @@ def visible_depends_on(source: Source, disclosable: set[str]) -> list[str]:
 def strip_governance(source: Source) -> dict:
     """The raw manifest without governance data.
 
-    Governance metadata (owner roles, records-of-processing references,
-    review dates, add-on proposals) belongs to the operator's governance file
-    and never leaves this server. The only governance-derived field kept is
-    the validated `handling` label — enum values, nothing free-form."""
+    Governance metadata (classification, personal data, data subjects,
+    record-of-processing references, add-on proposals) belongs to the
+    operator's governance file and never leaves this server. The only
+    governance-derived field kept is the validated `handling` label — enum
+    values, nothing free-form."""
     data = {k: v for k, v in source.raw.items() if not is_governance_key(k)}
     if isinstance(data.get("access"), list):
         data["access"] = [

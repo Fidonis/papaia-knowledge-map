@@ -7,6 +7,7 @@ papAIa core-profile container, a standalone container, or a local process.
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass, field
 from functools import lru_cache
 
@@ -95,11 +96,11 @@ class Settings:
     # Raw routing records are personal data as soon as a need text derives
     # from a user question: kept this many days, 0 disables telemetry.
     telemetry_retention_days: int = 30
-    # off       — no need texts are kept (counts only)
-    # aggregate — need texts are kept for refinement but only ever leave the
-    #             server aggregated and masked (default)
-    # full      — like aggregate; reserved for installations that review raw
-    #             records under their own processing record
+    # off       — no need or domain texts are kept (counts only)
+    # aggregate — need and domain texts masked at write time, timestamps at
+    #             day precision; they leave the server only aggregated (default)
+    # full      — texts verbatim, full timestamps; for short, deliberate
+    #             analysis periods under the installation's own processing record
     learning_mode: str = "aggregate"
     # Refinement guardrails: a candidate needs this many occurrences from
     # this many distinct role profiles before it becomes a suggestion.
@@ -114,6 +115,28 @@ class Settings:
     log_level: str = "INFO"
 
     extra: dict = field(default_factory=dict)
+
+
+_PLACEHOLDER_TOKEN = re.compile(
+    r"CHANGE[_-]?ME|^GENERATE|PLACEHOLDER|REPLACE[_-]?ME|^YOUR[_-]|^<.*>$|EXAMPLE|^X+$",
+    re.IGNORECASE,
+)
+MIN_ADMIN_TOKEN_LEN = 24
+
+
+def admin_token_problem(token: str | None) -> str | None:
+    """Why a configured admin token is unusable, or None if it is fine.
+
+    The admin API exposes the unrestricted map; a short or copied-from-the-
+    example token would make it guessable, so such values disable it."""
+    if token is None or not token.strip():
+        return "not set"
+    token = token.strip()
+    if len(token) < MIN_ADMIN_TOKEN_LEN:
+        return f"shorter than {MIN_ADMIN_TOKEN_LEN} characters"
+    if _PLACEHOLDER_TOKEN.search(token) or len(set(token)) < 6:
+        return "looks like a placeholder"
+    return None
 
 
 class ConfigError(Exception):

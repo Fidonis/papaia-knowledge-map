@@ -13,19 +13,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `personal_data`, enum values only) is passed to `describe_source` and to
   every visible routing result as an informational label. Invalid labels are
   dropped as a whole; `acknowledge` stubs never carry one.
-
-### Changed
-
-- Governance metadata (`governance`, `governance_proposal`, record-of-processing
-  references, data subjects, review dates, retention and similar keys) is
-  stripped from `describe_source`, the REST API and the admin map view, also
-  inside access paths. It never feeds routing text or the topic index.
-- Telemetry in `aggregate` learning mode (the default) masks need texts when
-  writing them and stores timestamps at day precision; `full` keeps need texts
-  verbatim and full timestamps.
-- The navigator prompt states that handling labels are informational.
-- Masking moved into its own module shared by telemetry and refinement.
-
 - Entry kinds `source`, `reference`, `mcp` and `agent`; several access paths
   per source (`mcp`, `rag`, `a2a`, `none`) with `best_for`, freshness and
   per-path roles.
@@ -49,5 +36,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `acknowledge`), centroid routing with negative-knowledge redirects,
   calibrated abstention, ambiguity reporting, a lexical fallback embedder
   and JSONL routing telemetry.
+
+### Changed
+
+- Governance metadata (any key starting with `governance`, plus
+  `classification`, `personal_data`, `data_subjects`, `ropa_ref`,
+  `exceptions` and the renderer's wiring facts `chat_menu`,
+  `static_credentials`, `model`) is stripped from `describe_source`, the
+  REST API and the admin map view, also inside access paths. It never feeds
+  routing text or the topic index.
+- Telemetry in `aggregate` learning mode (the default) masks need and domain
+  texts when writing them and stores timestamps at day precision; `full`
+  keeps them verbatim with full timestamps; `off` drops both.
+- The role-profile hash in telemetry is an HMAC-SHA256 keyed with a random
+  per-installation salt (`telemetry-salt` in the telemetry directory, mode
+  0600). Hashes written before this change are not comparable with new ones;
+  they age out with the retention window.
+- Admin stats list an unmatched need only when it comes from at least
+  `KM_REFINE_MIN_PROFILES` distinct role profiles (and at least three times).
+- Admin stats and suggestions carry a `telemetry` block (`enabled`,
+  `learning_mode`, `retention_days`, `min_profiles`, `min_occurrences`); the
+  admin map settings add `refine_min_profiles` and `refine_min_occurrences`.
+- The navigator prompt states that handling labels are informational.
+- Masking moved into its own module shared by telemetry and refinement.
+
+### Security
+
+- `find_agent` names in `uses` only servers and entries the caller may know
+  exist; an agent bundling a hidden source no longer reveals it.
+- Input caps on every surface: need, domain and task at most 500 characters,
+  ids at most 200, at most 20 needs per plan, `k` must be an integer. REST
+  answers violations with 400 and bodies over 16 KB with 413; MCP tools
+  answer with a tool error. Admin simulation validates `roles` and `k`.
+- An admin token that is shorter than 24 characters or looks like a
+  placeholder (`CHANGE_ME`, `GENERATE_…`, …) disables the admin API with a
+  log line instead of guarding it.
 
 [Unreleased]: https://github.com/Fidonis/papaia-knowledge-map/commits/main

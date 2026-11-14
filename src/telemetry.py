@@ -10,18 +10,22 @@ outcome  what the caller reported back after using a source (answered,
 This is the raw material for the gold set, for the refinement suggestions and
 for a learned router once enough decisions exist.
 
-Privacy: the caller is recorded only as a hash over the sorted role set —
-enough to analyse routing per permission profile, never per person. Need texts
+Privacy: the caller is recorded only as a keyed hash (HMAC-SHA256) over the
+sorted role set — enough to analyse routing per permission profile, never per
+person. The key is a random per-installation salt kept next to the records
+(mode 0600), so a hash cannot be matched against role sets precomputed
+elsewhere. Need texts
 are still personal data as soon as they derive from a user question, so:
 records older than the retention window are deleted on write, and nothing here
 ever leaves the server unaggregated (see refine.py / admin API). The learning
 mode decides what a record keeps:
 
-off        no need texts at all
-aggregate  (default) need texts masked at write time (mail addresses, phone
-           numbers, IBAN-like strings, long digit runs) and timestamps at day
-           precision — pseudonymised, aggregated material for suggestions
-full       need texts verbatim and full timestamps
+off        no need or domain texts at all
+aggregate  (default) need and domain texts masked at write time (mail
+           addresses, phone numbers, IBAN-like strings, long digit runs) and
+           timestamps at day precision — pseudonymised, aggregated material
+           for suggestions
+full       need and domain texts verbatim and full timestamps
 
 Writing is best-effort: telemetry must not be able to fail a request.
 """
@@ -29,8 +33,11 @@ Writing is best-effort: telemetry must not be able to fail a request.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import logging
+import os
+import secrets
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -43,10 +50,29 @@ EVENT_ROUTE = "route"
 EVENT_OUTCOME = "outcome"
 
 OUTCOMES = ("answered", "partial", "empty", "wrong_source")
+SALT_FILE = "telemetry-salt"
 
 
-def roles_hash(roles: frozenset[str]) -> str:
-    return hashlib.sha256(",".join(sorted(roles)).encode("utf-8")).hexdigest()[:16]
+def roles_hash(roles: frozenset[str], key: bytes = b"") -> str:
+    message = ",".join(sorted(roles)).encode("utf-8")
+    return hmac.new(key, message, hashlib.sha256).hexdigest()[:16]
+
+
+def _load_salt(directory: Path) -> bytes:
+    """The installation's salt, created on first use with mode 0600."""
+    path = directory / SALT_FILE
+    directory.mkdir(parents=True, exist_ok=True)
+    try:
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        salt = path.read_bytes()
+        if len(salt) >= 16:
+            return salt
+        raise OSError(f"{path} is truncated") from None
+    salt = secrets.token_bytes(32)
+    with os.fdopen(fd, "wb") as fh:
+        fh.write(salt)
+    return salt
 
 
 class Telemetry:
@@ -61,6 +87,7 @@ class Telemetry:
         self._retention = timedelta(days=retention_days)
         self._learning_mode = learning_mode
         self._last_prune: str | None = None
+        self._salt: bytes | None = None
 
     @property
     def enabled(self) -> bool:
@@ -69,6 +96,19 @@ class Telemetry:
     @property
     def directory(self) -> Path | None:
         return self._dir
+
+    def roles_hash(self, roles: frozenset[str]) -> str:
+        return roles_hash(roles, self._key())
+
+    def _key(self) -> bytes:
+        if self._salt is None:
+            try:
+                self._salt = _load_salt(self._dir) if self._dir else secrets.token_bytes(32)
+            except OSError as exc:
+                # Hashes stay unlinkable, only not comparable across restarts.
+                logger.warning("telemetry salt unavailable, using a process key: %s", exc)
+                self._salt = secrets.token_bytes(32)
+        return self._salt
 
     def record(
         self,
@@ -87,8 +127,8 @@ class Telemetry:
             {
                 "event": EVENT_ROUTE,
                 "need": self._need(need),
-                "domain": domain,
-                "roles_hash": roles_hash(roles),
+                "domain": self._need(domain) if domain else None,
+                "roles_hash": self.roles_hash(roles),
                 "shortlist": [{"id": sid, "score": round(score, 4)} for sid, score in shortlist],
                 "abstention": abstention,
                 "abstention_code": abstention_code,
@@ -111,7 +151,7 @@ class Telemetry:
             {
                 "event": EVENT_OUTCOME,
                 "need": self._need(need),
-                "roles_hash": roles_hash(roles),
+                "roles_hash": self.roles_hash(roles),
                 "source_id": source_id,
                 "outcome": outcome,
                 "better_source_id": better_source_id,

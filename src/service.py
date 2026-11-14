@@ -49,6 +49,40 @@ from telemetry import OUTCOMES, Telemetry
 
 logger = logging.getLogger(__name__)
 
+# Input caps, identical on every surface (MCP tools, REST, admin simulate).
+# A need is a distilled description, not a document: anything longer is a
+# misuse and would also bloat telemetry.
+MAX_TEXT_LEN = 500
+MAX_ID_LEN = 200
+MAX_NEEDS = 20
+
+
+class InputError(ValueError):
+    """A caller-supplied argument is missing, of the wrong type or too long."""
+
+
+def check_text(
+    name: str, value: object, *, required: bool = True, limit: int = MAX_TEXT_LEN
+) -> str | None:
+    if value is None and not required:
+        return None
+    if not isinstance(value, str):
+        raise InputError(f"{name} must be a string")
+    if required and not value.strip():
+        raise InputError(f"{name} is required")
+    if len(value) > limit:
+        raise InputError(f"{name} must be at most {limit} characters")
+    return value
+
+
+def check_k(value: object) -> int | None:
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise InputError("k must be an integer")
+    return value
+
+
 ABSTAIN_NO_MATCH = "no_match"
 ABSTAIN_UNMAPPED = "no_match_unmapped"
 ABSTAIN_NO_VISIBLE = "no_visible_sources"
@@ -195,6 +229,9 @@ class MapService:
         record: bool = True,
         channel: str = "mcp",
     ) -> dict:
+        check_text("need", need)
+        check_text("domain", domain, required=False)
+        k = check_k(k)
         visible, acknowledged, disclosable = self._split(viewer)
         query = need if not domain else f"{need}\nDomain: {domain}"
         result = await self.engine.rank(query, self._routable(visible), k=self._clamp_k(k))
@@ -252,8 +289,11 @@ class MapService:
         """Agents fit to take over a task. Agents bundle access and
         instructions; they are delegation targets, never knowledge sources,
         so they are ranked apart from the sources."""
+        check_text("task", task)
+        k = check_k(k)
         visible, _, _ = self._split(viewer)
         agents = [s for s in visible if s.kind == KIND_AGENT]
+        reachable = _reachable_names(visible, viewer.roles)
         result = await self.engine.rank(task, agents, k=self._clamp_k(k))
         return {
             "agents": [
@@ -264,7 +304,9 @@ class MapService:
                     "confidence": round(entry.score, 3),
                     "description": entry.source.coverage,
                     "delegate_when": entry.source.delegate_when,
-                    "uses": list(entry.source.uses),
+                    # Only servers and entries the caller may know exist: an
+                    # agent bundling a hidden source must not name it.
+                    "uses": [u for u in entry.source.uses if u in reachable],
                     "access": [p.to_dict() for p in entry.source.visible_access(viewer.roles)],
                 }
                 for entry in result.ranked
@@ -279,6 +321,12 @@ class MapService:
     async def plan(self, viewer: Viewer, needs: list[str], *, channel: str = "mcp") -> dict:
         """Route several sub-needs of one question at once and say which
         access paths to enable for the whole plan."""
+        if not isinstance(needs, list) or not needs:
+            raise InputError("needs must be a non-empty list of strings")
+        if len(needs) > MAX_NEEDS:
+            raise InputError(f"needs must hold at most {MAX_NEEDS} entries")
+        for need in needs:
+            check_text("needs[]", need)
         steps = []
         enable: list[dict] = []
         seen: set[tuple[str, str]] = set()
@@ -301,6 +349,10 @@ class MapService:
         outcome: str,
         better_source_id: str | None = None,
     ) -> dict:
+        check_text("need", need)
+        check_text("source_id", source_id, limit=MAX_ID_LEN)
+        check_text("outcome", outcome, limit=MAX_ID_LEN)
+        check_text("better_source_id", better_source_id, required=False, limit=MAX_ID_LEN)
         if outcome not in OUTCOMES:
             return {"error": "unknown_outcome", "allowed": list(OUTCOMES)}
         visible, acknowledged, disclosable = self._split(viewer)
@@ -320,6 +372,7 @@ class MapService:
 
     # -------------------------------------------------------------- directory
     def describe(self, viewer: Viewer, source_id: str) -> dict:
+        check_text("source_id", source_id, limit=MAX_ID_LEN)
         source = self.store.get(source_id)
         roles = viewer.roles
         if source is None or (
@@ -390,3 +443,19 @@ class MapService:
                 "Connected but undescribed servers: " + ", ".join(data["unmapped_servers"])
             )
         return "\n".join(lines)
+
+
+def _reachable_names(visible: list[Source], roles: frozenset[str] | None) -> set[str]:
+    """Server names and entry ids a caller may learn exist: visible entries
+    and the targets of the access paths they may use. An inventoried server
+    carries the roles of the sources behind it, so a server that only serves
+    hidden sources is not in here either."""
+    names: set[str] = set()
+    for source in visible:
+        names.add(source.id)
+        if source.kind == KIND_MCP:
+            names.add(source.system)
+        for path in source.visible_access(roles):
+            if path.target:
+                names.add(path.target)
+    return names
