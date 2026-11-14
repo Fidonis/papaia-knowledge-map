@@ -87,7 +87,7 @@ async def test_unmapped_abstentions_suggest_declaring_the_server(make_map, tmp_p
     (item,) = Refiner(svc, decisions_dir=tmp_path / "t").candidates()
     assert item["kind"] == "declare" and item["target"] == "mcp.calendar"
     decl = item["declaration"]["sources"][0]
-    assert decl["access"][0] == {"via": "mcp", "target": "Team calendar",
+    assert decl["access"][0] == {"via": "mcp", "target": "Calendar",
                                  "key_tools": ["list_events", "create_event"]}
 
 

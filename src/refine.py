@@ -348,7 +348,11 @@ def _declaration_template(server: Source) -> dict:
                 "not_covered": [],
                 "example_queries": [],
                 "access": [
-                    {"via": "mcp", "target": server.system, "key_tools": list(server.key_tools)[:5]}
+                    {
+                        "via": "mcp",
+                        "target": server.mcp_server,
+                        "key_tools": list(server.key_tools)[:5],
+                    }
                 ],
             }
         ]
