@@ -87,6 +87,9 @@ NAVIGATOR_PROMPT = """You answer questions from the company's own systems. Work 
    partial, empty or wrong_source). It improves the map for everyone.
 7. Every answer names its source (system and page/record). A result marked
    stale is quoted with that reservation.
+8. A result's `handling` label (classification, personal data) is
+   informational: mention it where it matters to the user. It does not grant
+   or restrict access — the source system decides that.
 """
 
 
@@ -165,6 +168,9 @@ class MapService:
             "depends_on": visible_depends_on(source, disclosable),
             "last_verified": source.generated_at.isoformat() if source.generated_at else None,
             "stale": source.stale(),
+            # Transparency label only (classification, personal data): it
+            # informs the caller, it neither grants nor restricts anything.
+            "handling": source.handling.to_dict() if source.handling else None,
         }
         if source.kind == KIND_REFERENCE or (access and all(p["via"] == VIA_NONE for p in access)):
             item["instruction"] = (

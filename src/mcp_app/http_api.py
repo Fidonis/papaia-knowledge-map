@@ -25,7 +25,9 @@ from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
 from evaluation import GoldsetError, evaluate_split, load_goldset
-from refine import Refiner, mask
+from masking import mask
+from rbac import strip_governance
+from refine import Refiner
 from service import MapService, Viewer
 
 from .middleware import STATE_CALLER
@@ -221,7 +223,7 @@ def admin_routes(service: MapService) -> list[Route]:
     async def map_view(_request: Request) -> Response:
         entries = []
         for source in sorted(service.store.sources.values(), key=lambda s: s.id):
-            data = dict(source.raw)
+            data = strip_governance(source)
             data["kind"] = source.kind
             data["stale"] = source.stale()
             entries.append(data)

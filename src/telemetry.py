@@ -13,10 +13,17 @@ for a learned router once enough decisions exist.
 Privacy: the caller is recorded only as a hash over the sorted role set —
 enough to analyse routing per permission profile, never per person. Need texts
 are still personal data as soon as they derive from a user question, so:
-records older than the retention window are deleted on write, learning mode
-`off` drops need texts entirely, and nothing here ever leaves the server
-unaggregated (see refine.py / admin API). Writing is best-effort: telemetry
-must not be able to fail a request.
+records older than the retention window are deleted on write, and nothing here
+ever leaves the server unaggregated (see refine.py / admin API). The learning
+mode decides what a record keeps:
+
+off        no need texts at all
+aggregate  (default) need texts masked at write time (mail addresses, phone
+           numbers, IBAN-like strings, long digit runs) and timestamps at day
+           precision — pseudonymised, aggregated material for suggestions
+full       need texts verbatim and full timestamps
+
+Writing is best-effort: telemetry must not be able to fail a request.
 """
 
 from __future__ import annotations
@@ -27,6 +34,8 @@ import logging
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+
+from masking import mask
 
 logger = logging.getLogger(__name__)
 
@@ -136,7 +145,18 @@ class Telemetry:
                     yield record
 
     def _need(self, need: str) -> str | None:
-        return None if self._learning_mode == "off" else need
+        if self._learning_mode == "off":
+            return None
+        if self._learning_mode == "full":
+            return need
+        return mask(need)
+
+    def _timestamp(self, now: datetime) -> str:
+        # Aggregate mode keeps the day only: enough for windows and trends,
+        # too coarse to correlate a record with one person's session.
+        if self._learning_mode == "aggregate":
+            return now.strftime("%Y-%m-%d")
+        return now.isoformat()
 
     def _write(self, record: dict) -> None:
         if self._dir is None:
@@ -146,7 +166,7 @@ class Telemetry:
             now = datetime.now(UTC)
             day = now.strftime("%Y-%m-%d")
             self._prune(now, day)
-            line = json.dumps({"ts": now.isoformat(), **record}, ensure_ascii=False)
+            line = json.dumps({"ts": self._timestamp(now), **record}, ensure_ascii=False)
             with (self._dir / f"routing-{day}.jsonl").open("a", encoding="utf-8") as fh:
                 fh.write(line + "\n")
         except OSError as exc:

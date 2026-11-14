@@ -9,6 +9,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Handling labels: a manifest's `handling` (`classification`,
+  `personal_data`, enum values only) is passed to `describe_source` and to
+  every visible routing result as an informational label. Invalid labels are
+  dropped as a whole; `acknowledge` stubs never carry one.
+
+### Changed
+
+- Governance metadata (`governance`, `governance_proposal`, record-of-processing
+  references, data subjects, review dates, retention and similar keys) is
+  stripped from `describe_source`, the REST API and the admin map view, also
+  inside access paths. It never feeds routing text or the topic index.
+- Telemetry in `aggregate` learning mode (the default) masks need texts when
+  writing them and stores timestamps at day precision; `full` keeps need texts
+  verbatim and full timestamps.
+- The navigator prompt states that handling labels are informational.
+- Masking moved into its own module shared by telemetry and refinement.
+
 - Entry kinds `source`, `reference`, `mcp` and `agent`; several access paths
   per source (`mcp`, `rag`, `a2a`, `none`) with `best_for`, freshness and
   per-path roles.

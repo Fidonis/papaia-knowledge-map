@@ -14,8 +14,9 @@ Guardrails, in order of application:
    `refine_min_profiles` distinct role profiles — one user (or one attacker)
    cannot mint a suggestion.
 2. Masking: need texts are masked (mail addresses, phone numbers, long digit
-   runs, IBAN-like strings) before they appear in any suggestion; the UI lets
-   the administrator edit the text before accepting.
+   runs, IBAN-like strings) before they appear in any suggestion — in
+   `aggregate` learning mode they are already masked when telemetry writes
+   them; the UI lets the administrator edit the text before accepting.
 3. Injection screen: candidate texts matching instruction-injection shapes are
    dropped (the platform's renderer scans accepted overrides again).
 4. Cap: no source receives more than `refine_max_learned_examples` example
@@ -39,6 +40,7 @@ from typing import Any
 
 from mapstore.loader import parse_source
 from mapstore.models import KIND_MCP, Source
+from masking import mask
 
 logger = logging.getLogger(__name__)
 
@@ -46,13 +48,6 @@ DECISIONS_FILE = "refine-decisions.json"
 # Declared examples a source may already carry before learned ones count
 # against the cap — authors typically declare 2–5.
 _DECLARED_ALLOWANCE = 5
-
-_MASKS: tuple[tuple[re.Pattern, str], ...] = (
-    (re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+"), "<mail>"),
-    (re.compile(r"\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){3,7}\b"), "<iban>"),
-    (re.compile(r"(?:\+|\b0)\d[\d /-]{6,}\d"), "<phone>"),
-    (re.compile(r"\b\d{5,}\b"), "<number>"),
-)
 
 _INJECTION = re.compile(
     r"(<\s*/?\s*(important|system|instructions?)\s*>)|"
@@ -62,12 +57,6 @@ _INJECTION = re.compile(
 )
 
 _TOKEN_RE = re.compile(r"[\wäöüß]+", re.IGNORECASE | re.UNICODE)
-
-
-def mask(text: str) -> str:
-    for pattern, replacement in _MASKS:
-        text = pattern.sub(replacement, text)
-    return text.strip()
 
 
 def _key(text: str) -> str:

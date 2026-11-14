@@ -52,6 +52,61 @@ VIA_A2A = "a2a"
 VIA_NONE = "none"
 VIAS = (VIA_MCP, VIA_RAG, VIA_A2A, VIA_NONE)
 
+# Handling label: the only governance data the renderer passes into a
+# manifest. It is a transparency label for callers — informational, never an
+# access decision; enforcement lives in the target systems. Anything outside
+# these enums is dropped, so a manifest cannot smuggle free text (or
+# instructions) to the model through this field.
+CLASSIFICATIONS = ("public", "internal", "confidential", "strictly_confidential", "unclassified")
+PERSONAL_DATA = ("none", "ordinary", "special", "criminal", "unknown")
+
+# Manifest keys that carry governance data. Full governance metadata lives in
+# the operator's governance file and never reaches this server's responses;
+# should a manifest carry it anyway, these keys are stripped from every
+# serialised view. `handling` is rebuilt from its validated form.
+GOVERNANCE_KEYS = frozenset(
+    {
+        "governance",
+        "governance_proposal",
+        "handling",
+        "classification",
+        "personal_data",
+        "data_subjects",
+        "ropa_ref",
+        "retention",
+        "downgrade_reason",
+        "reviewed_at",
+        "reviewed_by_role",
+        "assessed_by_role",
+        "exceptions",
+    }
+)
+
+
+def is_governance_key(key: object) -> bool:
+    return isinstance(key, str) and (key in GOVERNANCE_KEYS or key.startswith("governance"))
+
+
+@dataclass(frozen=True)
+class Handling:
+    classification: str
+    personal_data: str
+
+    def to_dict(self) -> dict[str, str]:
+        return {"classification": self.classification, "personal_data": self.personal_data}
+
+
+def parse_handling(value: Any) -> Handling | None:
+    """A handling label only when both fields are present and enum-valid;
+    anything else (free text, nested data, extra keys) yields no label."""
+    if not isinstance(value, dict):
+        return None
+    classification = value.get("classification")
+    personal_data = value.get("personal_data")
+    if classification not in CLASSIFICATIONS or personal_data not in PERSONAL_DATA:
+        return None
+    return Handling(classification=classification, personal_data=personal_data)
+
 
 @dataclass(frozen=True)
 class NotCovered:
@@ -126,6 +181,7 @@ class Source:
     # caller should delegate to them instead of answering itself.
     uses: tuple[str, ...] = ()
     delegate_when: str = ""
+    handling: Handling | None = None
     content_hash: str = ""
     generated_at: datetime | None = None
     valid_until: datetime | None = None

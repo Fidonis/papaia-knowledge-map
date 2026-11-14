@@ -32,6 +32,7 @@ from .models import (
     NotCovered,
     Source,
     Topic,
+    parse_handling,
 )
 
 logger = logging.getLogger(__name__)
@@ -175,6 +176,7 @@ def parse_source(data: dict[str, Any]) -> Source:
         undeclared=bool(data.get("undeclared", False)),
         uses=_tuple_of_str(data.get("uses")),
         delegate_when=_text(data.get("delegate_when")),
+        handling=parse_handling(data.get("handling")),
         content_hash=_text(data.get("content_hash")),
         generated_at=_parse_ts(data.get("generated_at")),
         valid_until=_parse_ts(data.get("valid_until")),

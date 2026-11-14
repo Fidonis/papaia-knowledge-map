@@ -130,6 +130,41 @@ access:
 The v0.1 single-path form (`mcp_server` + `key_tools`, top level or under
 `access:`) is still read and becomes one `mcp` path.
 
+## Handling labels
+
+A manifest may carry a **handling label** — the effective classification and
+personal-data category of the entry, as set by the operator in the platform's
+governance file:
+
+```yaml
+handling:
+  classification: confidential  # public | internal | confidential | strictly_confidential | unclassified
+  personal_data: ordinary       # none | ordinary | special | criminal | unknown
+```
+
+The label is **informational**. It is passed through to `describe_source`
+and to every visible result of `find_knowledge_source` / `plan_lookup` so an
+assistant can mention it to the user where it matters. It does not protect
+anything: it grants no access, restricts no access and selects no model.
+Access to the data stays with the target systems (their own login and
+rights), and which model may process which data is decided by the model
+gateway's teams and keys (e.g. LiteLLM) and by the agent bindings in the chat
+client. The map documents; it does not decide.
+
+Rules the server applies:
+
+- Only the two enum fields are kept. A label with a missing field, a value
+  outside the enums or anything but plain enum strings is dropped as a whole;
+  extra keys are discarded. Free text cannot reach the model through it.
+- Callers who cannot see an entry get no label: `acknowledge` stubs carry
+  only the source id, system name and required roles.
+- Governance metadata itself (owner roles, record-of-processing references,
+  data subjects, review dates, retention, add-on `governance_proposal`
+  blocks) belongs in the operator's governance file, not in manifests. Should
+  a manifest carry such keys anyway, they are stripped from `describe_source`,
+  the REST API and the admin map view, and they never feed the routing text,
+  the topic index or `list_topics`.
+
 ## Abstentions and the no-harm contract
 
 The map orders a caller's options; it never narrows them.
@@ -194,7 +229,7 @@ assistant's own tool list.
 | `KM_ROUTE_UNDECLARED` | `true` | Route undeclared MCP servers as unverified candidates |
 | `KM_TELEMETRY_DIR` | — | JSONL routing telemetry and refinement state; unset → off |
 | `KM_TELEMETRY_RETENTION_DAYS` | `30` | Raw records older than this are deleted; `0` disables telemetry |
-| `KM_LEARNING_MODE` | `aggregate` | `off` (no need texts kept), `aggregate`, `full` |
+| `KM_LEARNING_MODE` | `aggregate` | `off`: no need texts kept; `aggregate`: need texts masked when written, timestamps at day precision; `full`: need texts verbatim, full timestamps |
 | `KM_REFINE_MIN_OCCURRENCES` / `KM_REFINE_MIN_PROFILES` | `5` / `3` | Support a refinement candidate needs |
 | `KM_REFINE_MAX_LEARNED_EXAMPLES` | `10` | Cap on learned example queries per source |
 | `KM_ADMIN_TOKEN` | — | Bearer for the admin API; unset → admin API absent |
@@ -210,7 +245,7 @@ on its own side). Absent unless the token is set.
 
 | Method | Path | Returns |
 |---|---|---|
-| GET | `/admin/api/map` | Every entry, unrestricted, plus effective settings |
+| GET | `/admin/api/map` | Every entry, unrestricted (governance keys stripped, handling label kept), plus effective settings |
 | POST | `/admin/api/simulate` | Routing and agents for `{"need", "roles": [...] \| null}` — not recorded |
 | GET | `/admin/api/stats?days=14` | Telemetry aggregates; needs below 3 occurrences never appear |
 | GET | `/admin/api/goldset` | The configured gold set |
@@ -234,10 +269,15 @@ an injection screen, a cap on learned examples per source, a counter-check
 against the development part of the gold set (a held-out 30 % stays
 untouched), and rejected suggestions never return.
 
-Need texts are personal data as soon as they derive from user questions:
-keep the retention short, choose `KM_LEARNING_MODE=off` where needs must not
-be stored at all, and list the telemetry in your record of processing
-activities.
+Need texts are personal data as soon as they derive from user questions.
+In the default `aggregate` mode they are masked before they are written
+(mail addresses, phone numbers, IBAN-like strings, long digit runs) and
+records keep the day only, not the time; callers appear only as a hash over
+their role set. That is pseudonymised, aggregated material — masking catches
+common patterns, not every name. Keep the retention short, choose
+`KM_LEARNING_MODE=off` where needs must not be stored at all, reserve `full`
+for short, deliberate analysis periods, and list the telemetry in your record
+of processing activities.
 
 ## Running
 
