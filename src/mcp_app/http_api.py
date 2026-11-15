@@ -294,6 +294,11 @@ def admin_routes(service: MapService) -> list[Route]:
         agents = await service.find_agent(viewer, need, k=2)
         return JSONResponse({**routed, "agents": agents["agents"]})
 
+    async def probe(request: Request) -> Response:
+        body = await _json_body(request)
+        result = await service.probe(body.get("entry"), body.get("questions"), body.get("replaces"))
+        return JSONResponse(result)
+
     async def stats(request: Request) -> Response:
         try:
             days = max(1, min(int(request.query_params.get("days", "14")), 365))
@@ -378,6 +383,7 @@ def admin_routes(service: MapService) -> list[Route]:
     return [
         Route("/admin/api/map", guarded(map_view), methods=["GET"]),
         Route("/admin/api/simulate", guarded(simulate), methods=["POST"]),
+        Route("/admin/api/probe", guarded(probe), methods=["POST"]),
         Route("/admin/api/stats", guarded(stats), methods=["GET"]),
         Route("/admin/api/goldset", guarded(gold), methods=["GET"]),
         Route("/admin/api/eval", guarded(run_eval), methods=["POST"]),

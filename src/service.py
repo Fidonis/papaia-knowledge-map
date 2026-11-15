@@ -21,11 +21,11 @@ The map answers with references, never with content.
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from auth.models import Caller
 from config import Settings
-from mapstore.loader import MapStore
+from mapstore.loader import MapError, MapStore, parse_source
 from mapstore.models import (
     KIND_AGENT,
     KIND_MCP,
@@ -55,6 +55,8 @@ logger = logging.getLogger(__name__)
 MAX_TEXT_LEN = 500
 MAX_ID_LEN = 200
 MAX_NEEDS = 20
+# A draft probe tests a handful of example questions, not a gold set.
+MAX_PROBE_QUESTIONS = 10
 
 
 class InputError(ValueError):
@@ -317,6 +319,71 @@ class MapService:
                 "can be checked; otherwise answer yourself with find_knowledge_source"
             ),
         }
+
+    async def probe(
+        self, declaration: object, questions: object, replaces: object = None
+    ) -> dict:
+        """Where would each question land if `declaration` were part of the
+        map? For the administrator's entry editor, before anything is saved.
+
+        The draft takes the place of the entry with its id (an edit) and of
+        the entries in `replaces` (e.g. the undeclared server it describes).
+        Each question is ranked against the draft *without that question* in
+        its example queries, so the result says whether the description
+        carries the question, not whether the question finds itself. Ranked
+        as the administrator (every entry), never recorded."""
+        if not isinstance(declaration, dict):
+            raise InputError("entry must be a mapping")
+        if not isinstance(questions, list) or not questions:
+            raise InputError("questions must be a non-empty list")
+        if len(questions) > MAX_PROBE_QUESTIONS:
+            raise InputError(f"at most {MAX_PROBE_QUESTIONS} questions")
+        for question in questions:
+            check_text("question", question)
+        if replaces is None:
+            replaces = []
+        if not isinstance(replaces, list) or not all(
+            isinstance(r, str) and 0 < len(r) <= MAX_ID_LEN for r in replaces
+        ):
+            raise InputError("replaces must be a list of entry ids")
+        try:
+            draft = parse_source({**declaration, "content_hash": "", "undeclared": False})
+        except MapError as exc:
+            raise InputError(str(exc)) from exc
+        if draft.kind not in (KIND_SOURCE, KIND_REFERENCE):
+            return {"routable": False, "results": []}
+        hidden = {draft.id, *replaces}
+        visible, _ack, _disc = self._split(Viewer(roles=None))
+        others = [s for s in self._routable(visible) if s.id not in hidden]
+        results = []
+        degraded = False
+        for question in questions:
+            examples = tuple(q for q in draft.example_queries if q.strip() != question.strip())
+            candidate = replace(draft, example_queries=examples)
+            result = await self.engine.rank(
+                question, [*others, candidate], k=3, ephemeral=frozenset({draft.id})
+            )
+            ranked = [
+                {"source_id": r.source.id, "system": r.source.system,
+                 "confidence": round(r.score, 3), "match": r.match}
+                for r in result.ranked
+            ]
+            degraded = degraded or result.degraded
+            place = next(
+                (i for i, r in enumerate(result.ranked) if r.source.id == draft.id), None
+            )
+            margin = None
+            if len(result.ranked) > 1:
+                margin = round(result.ranked[0].score - result.ranked[1].score, 3)
+            results.append({
+                "question": question,
+                "abstention": result.abstention,
+                "abstention_code": result.abstention_code if result.abstention else None,
+                "draft_place": place,
+                "margin": margin,
+                "ranked": ranked,
+            })
+        return {"routable": True, "degraded": degraded, "results": results}
 
     async def plan(self, viewer: Viewer, needs: list[str], *, channel: str = "mcp") -> dict:
         """Route several sub-needs of one question at once and say which

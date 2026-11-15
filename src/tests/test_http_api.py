@@ -204,3 +204,60 @@ def test_health_stays_public(app_client):
     make, _ = app_client
     with make() as client:
         assert client.get("/health").json() == {"status": "ok"}
+
+
+DRAFT = {
+    "id": "calendar.team",
+    "kind": "source",
+    "system": "Team calendar",
+    "coverage": "Appointments of all technicians: customer visits, maintenance dates, on-call duty",
+    "topics": [{"id": "plan.appointments", "label": "appointments and scheduling"}],
+    "example_queries": ["which appointments does Max have next week", "who is on call this weekend"],
+    "access": [{"via": "mcp", "target": "Calendar"}],
+}
+
+
+def test_admin_probe_ranks_questions_against_an_unsaved_draft(app_client):
+    make, tmp_path = app_client
+    with make(admin_token=ADMIN) as client:
+        res = client.post("/admin/api/probe", headers=bearer(ADMIN), json={
+            "entry": DRAFT, "replaces": ["mcp.calendar"],
+            "questions": ["which technician has on-call duty", "unpaid invoices this month"]})
+        # the draft is not part of the map afterwards
+        after = client.get("/admin/api/map", headers=bearer(ADMIN)).json()
+    assert res.status_code == 200
+    on_call, invoices = res.json()["results"]
+    assert on_call["draft_place"] == 0
+    assert on_call["ranked"][0]["source_id"] == "calendar.team"
+    assert all(r["source_id"] != "mcp.calendar" for r in on_call["ranked"])
+    assert invoices["ranked"][0]["source_id"] == "erp.main"
+    assert invoices["draft_place"] != 0
+    assert "calendar.team" not in {e["id"] for e in after["entries"]}
+    assert not list((tmp_path / "telemetry").glob("routing-*.jsonl"))
+
+
+def test_admin_probe_leaves_the_question_out_of_the_draft(app_client):
+    # A question that only finds the draft because it is one of its examples
+    # does not count: the description has to carry it.
+    make, _ = app_client
+    draft = {**DRAFT, "coverage": "x", "topics": [],
+             "example_queries": ["zebra quokka narwhal"]}
+    with make(admin_token=ADMIN) as client:
+        res = client.post("/admin/api/probe", headers=bearer(ADMIN), json={
+            "entry": draft, "questions": ["zebra quokka narwhal"]}).json()
+    assert res["results"][0]["draft_place"] is None
+
+
+def test_admin_probe_validates_its_input(app_client):
+    make, _ = app_client
+    with make(admin_token=ADMIN) as client:
+        post = lambda body: client.post("/admin/api/probe", headers=bearer(ADMIN), json=body)  # noqa: E731
+        assert post({"entry": "x", "questions": ["a"]}).status_code == 400
+        assert post({"entry": DRAFT, "questions": []}).status_code == 400
+        assert post({"entry": DRAFT, "questions": ["q"] * 11}).status_code == 400
+        assert post({"entry": DRAFT, "questions": ["x" * 501]}).status_code == 400
+        assert post({"entry": {**DRAFT, "kind": "nonsense"}, "questions": ["a"]}).status_code == 400
+        assert post({"entry": DRAFT, "questions": ["a"], "replaces": "mcp.x"}).status_code == 400
+        agent = post({"entry": {**DRAFT, "kind": "agent"}, "questions": ["a"]}).json()
+        assert agent == {"routable": False, "results": []}
+        assert client.post("/admin/api/probe", json={"entry": DRAFT, "questions": ["a"]}).status_code == 401

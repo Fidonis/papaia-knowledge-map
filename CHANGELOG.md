@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Several accepted audiences and an authorized-party allowlist.
 - Admin API under `/admin/api/` (map, simulation as a role, telemetry
   aggregates, gold-set runs with history, refinement suggestions).
+- Admin probe of an unsaved entry (`/admin/api/probe`): where its example
+  questions would land, before the entry is written, for the manager's entry
+  editor.
 - Refinement suggestions mined from telemetry and outcome reports, with
   support thresholds, masking, injection screen, caps and gold-set
   counter-check.

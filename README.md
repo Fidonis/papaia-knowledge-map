@@ -255,6 +255,7 @@ on its own side). Absent unless a usable token is set (see
 |---|---|---|
 | GET | `/admin/api/map` | Every entry, unrestricted (governance keys stripped, handling label kept), plus effective settings |
 | POST | `/admin/api/simulate` | Routing and agents for `{"need", "roles": [...] \| null}` — not recorded |
+| POST | `/admin/api/probe` | Where up to 10 questions would land if an unsaved entry `{"entry", "questions", "replaces"?}` were part of the map; each question is ranked against the entry without itself among its examples, as the administrator, not recorded and not cached |
 | GET | `/admin/api/stats?days=14` | Telemetry aggregates plus the `telemetry` block below; an unmatched need appears only with at least 3 occurrences from at least `KM_REFINE_MIN_PROFILES` distinct role profiles |
 | GET | `/admin/api/goldset` | The configured gold set |
 | POST | `/admin/api/eval` | Gold-set run (all / development / held-out), appended to the history |
