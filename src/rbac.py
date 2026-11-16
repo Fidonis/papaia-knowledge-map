@@ -79,9 +79,7 @@ def strip_governance(source: Source) -> dict:
             for path in data["access"]
         ]
     elif isinstance(data.get("access"), dict):
-        data["access"] = {
-            k: v for k, v in data["access"].items() if not is_governance_key(k)
-        }
+        data["access"] = {k: v for k, v in data["access"].items() if not is_governance_key(k)}
     if source.handling is not None:
         data["handling"] = source.handling.to_dict()
     return data

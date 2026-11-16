@@ -320,9 +320,7 @@ class MapService:
             ),
         }
 
-    async def probe(
-        self, declaration: object, questions: object, replaces: object = None
-    ) -> dict:
+    async def probe(self, declaration: object, questions: object, replaces: object = None) -> dict:
         """Where would each question land if `declaration` were part of the
         map? For the administrator's entry editor, before anything is saved.
 
@@ -364,25 +362,29 @@ class MapService:
                 question, [*others, candidate], k=3, ephemeral=frozenset({draft.id})
             )
             ranked = [
-                {"source_id": r.source.id, "system": r.source.system,
-                 "confidence": round(r.score, 3), "match": r.match}
+                {
+                    "source_id": r.source.id,
+                    "system": r.source.system,
+                    "confidence": round(r.score, 3),
+                    "match": r.match,
+                }
                 for r in result.ranked
             ]
             degraded = degraded or result.degraded
-            place = next(
-                (i for i, r in enumerate(result.ranked) if r.source.id == draft.id), None
-            )
+            place = next((i for i, r in enumerate(result.ranked) if r.source.id == draft.id), None)
             margin = None
             if len(result.ranked) > 1:
                 margin = round(result.ranked[0].score - result.ranked[1].score, 3)
-            results.append({
-                "question": question,
-                "abstention": result.abstention,
-                "abstention_code": result.abstention_code if result.abstention else None,
-                "draft_place": place,
-                "margin": margin,
-                "ranked": ranked,
-            })
+            results.append(
+                {
+                    "question": question,
+                    "abstention": result.abstention,
+                    "abstention_code": result.abstention_code if result.abstention else None,
+                    "draft_place": place,
+                    "margin": margin,
+                    "ranked": ranked,
+                }
+            )
         return {"routable": True, "degraded": degraded, "results": results}
 
     async def plan(self, viewer: Viewer, needs: list[str], *, channel: str = "mcp") -> dict:

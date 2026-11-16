@@ -21,8 +21,12 @@ async def test_surface_lists_tools_resource_and_prompt(make_map):
         prompts = [p.name for p in await client.list_prompts()]
         navigator = await client.get_prompt("navigator")
     assert set(tools) == {
-        "find_knowledge_source", "plan_lookup", "find_agent",
-        "describe_source", "list_topics", "report_outcome",
+        "find_knowledge_source",
+        "plan_lookup",
+        "find_agent",
+        "describe_source",
+        "list_topics",
+        "report_outcome",
     }
     assert tools["find_knowledge_source"].annotations.readOnlyHint is True
     assert tools["report_outcome"].annotations.readOnlyHint is False

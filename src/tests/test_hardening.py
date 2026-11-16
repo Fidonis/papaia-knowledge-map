@@ -73,7 +73,8 @@ async def test_describe_of_an_inventory_entry_respects_its_roles(make_map):
     hidden = svc.describe(as_roles("staff"), "mcp.payroll")
     assert hidden == {"error": "unknown_source", "source_id": "mcp.payroll"}
     assert svc.describe(as_roles("staff"), "hr.payroll") == {
-        "error": "unknown_source", "source_id": "hr.payroll"
+        "error": "unknown_source",
+        "source_id": "hr.payroll",
     }
     assert svc.describe(as_roles("hr"), "mcp.payroll")["id"] == "mcp.payroll"
     topics = svc.topics(as_roles("staff"))
@@ -128,25 +129,33 @@ def test_rest_caps_text_types_and_body(app_client):  # noqa: F811
     user = bearer("user-token")
     with make() as client:
         assert client.post("/api/v1/route", json={"need": LONG}, headers=user).status_code == 400
-        assert client.post("/api/v1/route", json={"need": "x", "domain": 3},
-                           headers=user).status_code == 400
-        assert client.post("/api/v1/route", json={"need": "x", "k": "2"},
-                           headers=user).status_code == 400
+        assert (
+            client.post("/api/v1/route", json={"need": "x", "domain": 3}, headers=user).status_code
+            == 400
+        )
+        assert (
+            client.post("/api/v1/route", json={"need": "x", "k": "2"}, headers=user).status_code
+            == 400
+        )
         assert client.post("/api/v1/agents", json={"task": LONG}, headers=user).status_code == 400
-        assert client.post("/api/v1/plan", json={"needs": ["a"] * 21},
-                           headers=user).status_code == 400
+        assert (
+            client.post("/api/v1/plan", json={"needs": ["a"] * 21}, headers=user).status_code == 400
+        )
         big = json.dumps({"need": "x", "pad": "p" * 17_000})
-        res = client.post("/api/v1/route", content=big, headers={
-            **user, "content-type": "application/json"})
+        res = client.post(
+            "/api/v1/route", content=big, headers={**user, "content-type": "application/json"}
+        )
         assert res.status_code == 413
-        ok = client.post("/api/v1/route", json={"need": "escalation procedure", "k": 2},
-                         headers=user)
+        ok = client.post(
+            "/api/v1/route", json={"need": "escalation procedure", "k": 2}, headers=user
+        )
         assert ok.status_code == 200
 
 
 def test_admin_simulate_validates_roles_and_k(app_client):  # noqa: F811
     make, _ = app_client
     with make(admin_token=ADMIN) as client:
+
         def sim(body):
             return client.post("/admin/api/simulate", headers=bearer(ADMIN), json=body)
 
@@ -168,16 +177,20 @@ async def test_mcp_tools_answer_bad_input_with_a_tool_error(make_map, monkeypatc
         with pytest.raises(ToolError):
             await client.call_tool("find_agent", {"task": LONG})
         with pytest.raises(ToolError):
-            await client.call_tool("report_outcome", {
-                "need": LONG, "source_id": "wiki.main", "outcome": "answered"})
+            await client.call_tool(
+                "report_outcome", {"need": LONG, "source_id": "wiki.main", "outcome": "answered"}
+            )
         result = await client.call_tool("find_knowledge_source", {"need": "escalation"})
     assert "abstention" in result.data
 
 
 # ---------------------------------------------------------------- S3: telemetry
 def _route_lines(directory) -> list[dict]:
-    return [json.loads(line) for path in sorted(directory.glob("routing-*.jsonl"))
-            for line in path.read_text().splitlines()]
+    return [
+        json.loads(line)
+        for path in sorted(directory.glob("routing-*.jsonl"))
+        for line in path.read_text().splitlines()
+    ]
 
 
 @pytest.mark.parametrize(
@@ -186,8 +199,14 @@ def _route_lines(directory) -> list[dict]:
 )
 def test_domain_follows_the_learning_mode(tmp_path, mode, expected):
     telemetry = Telemetry(str(tmp_path), learning_mode=mode)
-    telemetry.record(need="n", domain="billing for a@example.com", roles=frozenset(),
-                     shortlist=[], abstention=False, ambiguous=[])
+    telemetry.record(
+        need="n",
+        domain="billing for a@example.com",
+        roles=frozenset(),
+        shortlist=[],
+        abstention=False,
+        ambiguous=[],
+    )
     (line,) = _route_lines(tmp_path)
     assert line["domain"] == expected
 
@@ -203,16 +222,16 @@ def test_role_hash_is_keyed_with_a_private_installation_salt(tmp_path):
     # … but not linkable across installations, nor to an unkeyed hash
     assert Telemetry(str(tmp_path / "b")).roles_hash(roles) != hashed
     assert roles_hash(roles) != hashed
-    first.record(need="n", domain=None, roles=roles, shortlist=[], abstention=False,
-                 ambiguous=[])
+    first.record(need="n", domain=None, roles=roles, shortlist=[], abstention=False, ambiguous=[])
     (line,) = _route_lines(tmp_path / "a")
     assert line["roles_hash"] == hashed
 
 
 def test_salt_file_is_not_treated_as_telemetry(tmp_path):
     telemetry = Telemetry(str(tmp_path))
-    telemetry.record(need="n", domain=None, roles=frozenset(), shortlist=[],
-                     abstention=False, ambiguous=[])
+    telemetry.record(
+        need="n", domain=None, roles=frozenset(), shortlist=[], abstention=False, ambiguous=[]
+    )
     assert len(list(telemetry.events())) == 1
     assert (tmp_path / SALT_FILE).exists()
 
@@ -224,20 +243,38 @@ def test_unmatched_needs_require_enough_profiles(app_client):  # noqa: F811
     day = datetime.now(UTC).strftime("%Y-%m-%d")
 
     def rows(need, profiles, each):
-        return [{"event": "route", "ts": day, "need": need, "abstention": True,
-                 "abstention_code": "no_match", "roles_hash": f"p{p}"}
-                for p in range(profiles) for _ in range(each)]
+        return [
+            {
+                "event": "route",
+                "ts": day,
+                "need": need,
+                "abstention": True,
+                "abstention_code": "no_match",
+                "roles_hash": f"p{p}",
+            }
+            for p in range(profiles)
+            for _ in range(each)
+        ]
 
     lines = rows("one team asks this a lot", 2, 5) + rows("many teams ask this", 3, 1)
     (tel / f"routing-{day}.jsonl").write_text("\n".join(json.dumps(r) for r in lines) + "\n")
-    with make(admin_token=ADMIN, refine_min_profiles=3, learning_mode="aggregate",
-              telemetry_retention_days=14) as client:
+    with make(
+        admin_token=ADMIN,
+        refine_min_profiles=3,
+        learning_mode="aggregate",
+        telemetry_retention_days=14,
+    ) as client:
         stats = client.get("/admin/api/stats?days=7", headers=bearer(ADMIN)).json()
         sugg = client.get("/admin/api/suggestions", headers=bearer(ADMIN)).json()
         settings = client.get("/admin/api/map", headers=bearer(ADMIN)).json()["settings"]
     assert [u["need"] for u in stats["unmatched"]] == ["many teams ask this"]
-    expected = {"enabled": True, "learning_mode": "aggregate", "retention_days": 14,
-                "min_profiles": 3, "min_occurrences": 2}
+    expected = {
+        "enabled": True,
+        "learning_mode": "aggregate",
+        "retention_days": 14,
+        "min_profiles": 3,
+        "min_occurrences": 2,
+    }
     assert stats["telemetry"] == expected
     assert sugg["telemetry"] == expected
     assert settings["refine_min_profiles"] == 3
@@ -248,9 +285,18 @@ def test_unmatched_needs_require_enough_profiles(app_client):  # noqa: F811
 # -------------------------------------------------------------- S4: admin token
 @pytest.mark.parametrize(
     "token",
-    [None, "", "   ", "short-token", "CHANGE_ME", "change-me-change-me-change-me",
-     "GENERATE_A_LONG_RANDOM_TOKEN_HERE", "<your-admin-token-goes-here>",
-     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "replace-me-with-something-random"],
+    [
+        None,
+        "",
+        "   ",
+        "short-token",
+        "CHANGE_ME",
+        "change-me-change-me-change-me",
+        "GENERATE_A_LONG_RANDOM_TOKEN_HERE",
+        "<your-admin-token-goes-here>",
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "replace-me-with-something-random",
+    ],
 )
 def test_weak_admin_tokens_are_refused(token):
     assert admin_token_problem(token) is not None

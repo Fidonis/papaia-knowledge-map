@@ -75,8 +75,13 @@ OFFER_AGENT = {
     "delegate_when": "the user wants an offer or quotation drafted",
     "uses": ["CRM", "ERP"],
     "required_roles": ["sales"],
-    "access": [{"via": "a2a", "target": "https://agents.example.test/offers/agent-card.json",
-                "skills": ["draft_offer"]}],
+    "access": [
+        {
+            "via": "a2a",
+            "target": "https://agents.example.test/offers/agent-card.json",
+            "skills": ["draft_offer"],
+        }
+    ],
 }
 
 
@@ -92,7 +97,10 @@ def _settings(**kw) -> Settings:
 def service_for(store, tmp_path=None, **kw) -> MapService:
     settings = _settings(**kw)
     engine = RoutingEngine(
-        store, LexicalEmbedder(), abstention_threshold=0.2, ambiguity_margin=0.05,
+        store,
+        LexicalEmbedder(),
+        abstention_threshold=0.2,
+        ambiguity_margin=0.05,
         lexical_abstention_threshold=0.2,
     )
     telemetry = Telemetry(str(tmp_path) if tmp_path else None)

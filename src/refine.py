@@ -233,8 +233,7 @@ class Refiner:
                     "kind": "source_of_truth",
                     "target": owner.id,
                     "title": (
-                        f"Make {owner.system} the deciding source for "
-                        f"{', '.join(sorted(shared))}"
+                        f"Make {owner.system} the deciding source for {', '.join(sorted(shared))}"
                     ),
                     "evidence": {
                         **group.evidence(days),
