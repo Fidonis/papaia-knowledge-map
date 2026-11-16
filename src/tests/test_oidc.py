@@ -201,3 +201,53 @@ async def test_symmetric_algorithms_are_rejected(live_validator):
     )
     with pytest.raises(InvalidTokenError, match="disallowed signing algorithm"):
         await live_validator.validate(hs_token)
+
+
+# ---- several accepted audiences + authorized-party allowlist ----
+
+
+def _validator_for(keypair, monkeypatch, **kwargs) -> OIDCValidator:
+    _, jwks = keypair
+    v = OIDCValidator(issuer_url=ISSUER, **kwargs)
+
+    async def _jwks_only(*, force: bool = False):
+        return _json.loads(_json.dumps(jwks))
+
+    monkeypatch.setattr(v, "_get_jwks", _jwks_only)
+    return v
+
+
+async def test_any_accepted_audience_passes(keypair, monkeypatch):
+    """A team assistant's token is accepted when the operator lists its
+    audience — the roles stay those of the user."""
+    private_pem, _ = keypair
+    v = _validator_for(keypair, monkeypatch, audience=[AUDIENCE, "team-assistant"])
+    caller = await v.validate(_mint(private_pem, aud=["team-assistant", "account"]))
+    assert caller.roles == frozenset({"finance"})
+
+
+async def test_unlisted_audience_is_rejected_with_several_accepted(keypair, monkeypatch):
+    private_pem, _ = keypair
+    v = _validator_for(keypair, monkeypatch, audience=[AUDIENCE, "team-assistant"])
+    with pytest.raises(InvalidTokenError, match="audience"):
+        await v.validate(_mint(private_pem, aud="some-other-api"))
+
+
+async def test_missing_aud_is_rejected_with_several_accepted(keypair, monkeypatch):
+    private_pem, _ = keypair
+    v = _validator_for(keypair, monkeypatch, audience=[AUDIENCE, "team-assistant"])
+    with pytest.raises(InvalidTokenError, match="audience"):
+        await v.validate(_mint(private_pem, aud=None))
+
+
+async def test_azp_allowlist_rejects_other_clients(keypair, monkeypatch):
+    private_pem, _ = keypair
+    v = _validator_for(keypair, monkeypatch, audience=AUDIENCE, allowed_azp=["librechat"])
+    assert (await v.validate(_mint(private_pem, azp="librechat"))).sub == "user-1"
+    with pytest.raises(InvalidTokenError, match="client"):
+        await v.validate(_mint(private_pem, azp="rogue-client"))
+
+
+def test_empty_audience_set_is_a_configuration_error():
+    with pytest.raises(ValueError):
+        OIDCValidator(issuer_url=ISSUER, audience=[])

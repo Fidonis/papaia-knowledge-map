@@ -21,6 +21,9 @@ logger = logging.getLogger(__name__)
 STATE_CALLER = "caller"
 
 _PUBLIC_PATHS = frozenset({"/health", "/healthz"})
+# Not public: guarded by the admin token inside the handlers (http_api.py),
+# because its caller is the management service, not an OIDC user.
+_ADMIN_PREFIX = "/admin/api/"
 
 
 class OIDCAuthMiddleware:
@@ -33,7 +36,8 @@ class OIDCAuthMiddleware:
             await self.app(scope, receive, send)
             return
 
-        if scope.get("path", "") in _PUBLIC_PATHS:
+        path = scope.get("path", "")
+        if path in _PUBLIC_PATHS or path.startswith(_ADMIN_PREFIX):
             await self.app(scope, receive, send)
             return
 

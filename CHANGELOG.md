@@ -9,11 +9,78 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Handling labels: a manifest's `handling` (`classification`,
+  `personal_data`, enum values only) is passed to `describe_source` and to
+  every visible routing result as an informational label. Invalid labels are
+  dropped as a whole; `acknowledge` stubs never carry one.
+- Entry kinds `source`, `reference`, `mcp` and `agent`; several access paths
+  per source (`mcp`, `rag`, `a2a`, `none`) with `best_for`, freshness and
+  per-path roles.
+- Abstention codes `no_match`, `no_match_unmapped` and `no_visible_sources`;
+  undeclared MCP servers are routed as unverified hints.
+- Tools `plan_lookup`, `find_agent` and `report_outcome`, the resource
+  `knowledge-map://index` and the prompt `navigator`.
+- REST API under `/api/v1/` with the same authentication and trimming.
+- Several accepted audiences and an authorized-party allowlist.
+- Admin API under `/admin/api/` (map, simulation as a role, telemetry
+  aggregates, gold-set runs with history, refinement suggestions).
+- Admin probe of an unsaved entry (`/admin/api/probe`): where its example
+  questions would land, before the entry is written, for the manager's entry
+  editor.
+- Refinement suggestions mined from telemetry and outcome reports, with
+  support thresholds, masking, injection screen, caps and gold-set
+  counter-check.
+- Telemetry retention, learning modes and outcome records; gold-set
+  evaluation with a development / held-out split shared by CLI and admin API.
+
 - Initial MCP server: `find_knowledge_source`, `describe_source` and
   `list_topics` over a platform-rendered knowledge map, with OIDC/JWKS
   authentication, deterministic role-based trimming (`hidden` /
   `acknowledge`), centroid routing with negative-knowledge redirects,
   calibrated abstention, ambiguity reporting, a lexical fallback embedder
   and JSONL routing telemetry.
+
+### Changed
+
+- Governance metadata (any key starting with `governance`, plus
+  `classification`, `personal_data`, `data_subjects`, `ropa_ref`,
+  `exceptions` and the renderer's wiring facts `chat_menu`,
+  `static_credentials`, `model`) is stripped from `describe_source`, the
+  REST API and the admin map view, also inside access paths. It never feeds
+  routing text or the topic index.
+- Telemetry in `aggregate` learning mode (the default) masks need and domain
+  texts when writing them and stores timestamps at day precision; `full`
+  keeps them verbatim with full timestamps; `off` drops both.
+- The role-profile hash in telemetry is an HMAC-SHA256 keyed with a random
+  per-installation salt (`telemetry-salt` in the telemetry directory, mode
+  0600). Hashes written before this change are not comparable with new ones;
+  they age out with the retention window.
+- Admin stats list an unmatched need only when it comes from at least
+  `KM_REFINE_MIN_PROFILES` distinct role profiles (and at least three times).
+- Admin stats and suggestions carry a `telemetry` block (`enabled`,
+  `learning_mode`, `retention_days`, `min_profiles`, `min_occurrences`); the
+  admin map settings add `refine_min_profiles` and `refine_min_occurrences`.
+- The navigator prompt states that handling labels are informational.
+- Masking moved into its own module shared by telemetry and refinement.
+
+### Security
+
+- `find_agent` and `describe_source` name in an agent's `uses` only servers
+  and entries the caller may know exist; an agent bundling a hidden source
+  no longer reveals it.
+- The v0.1 fields `mcp_server` and `key_tools` of a routing result, and the
+  tools listed for `unmapped_servers`, come only from the access paths the
+  caller may use: a path's own `required_roles` hide its server and tools
+  there as well.
+- Input caps on every surface: need, domain and task at most 500 characters,
+  ids at most 200, at most 20 needs per plan (each of them routed), `k` must
+  be an integer. REST answers violations with 400 and bodies over 16 KB with
+  413; MCP tools answer with a tool error. Admin simulation validates `roles`
+  and `k`; the admin probe answers a malformed draft with 400.
+- Telemetry views never read day files past the retention window, also while
+  no write has deleted them yet.
+- An admin token that is shorter than 24 characters or looks like a
+  placeholder (`CHANGE_ME`, `GENERATE_…`, …) disables the admin API with a
+  log line instead of guarding it.
 
 [Unreleased]: https://github.com/Fidonis/papaia-knowledge-map/commits/main

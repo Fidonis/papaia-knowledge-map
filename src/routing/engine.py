@@ -65,6 +65,10 @@ class RoutingResult:
     abstention: bool
     abstention_reason: str | None
     ambiguous: list[str]
+    # Machine-readable abstention reason: no_visible_sources | no_match. The
+    # service layer refines no_match into no_match_unmapped when connected
+    # servers exist that no source declares.
+    abstention_code: str | None = None
     # True when the embedding backend failed and this request was ranked by
     # the lexical fallback: callers must know the scores are coarse, or an
     # outage turns into fleet-wide confident wrong answers.
@@ -116,20 +120,32 @@ class RoutingEngine:
         self._lexical_centroids: dict[tuple[str, str], list[float]] = {}
 
     async def rank(
-        self, need: str, sources: list[Source], *, k: int
+        self,
+        need: str,
+        sources: list[Source],
+        *,
+        k: int,
+        ephemeral: frozenset[str] = frozenset(),
     ) -> RoutingResult:
+        """Rank `sources` for `need`. Sources whose id is in `ephemeral` (an
+        administrator's unsaved draft) are scored without caching their
+        centroid: a draft changes with every keystroke and must not fill the
+        cache that serves the rendered map."""
         if not sources:
             return RoutingResult(
                 ranked=[],
                 abstention=True,
                 abstention_reason="no sources are visible to this caller",
                 ambiguous=[],
+                abstention_code="no_visible_sources",
             )
 
         k = max(1, k)
         degraded = False
         try:
-            scores = await self._scores(need, sources, self._embedder, self._centroids)
+            scores = await self._scores(
+                need, sources, self._embedder, self._centroids, ephemeral
+            )
         except (httpx.HTTPError, KeyError, ValueError, TypeError) as exc:
             logger.warning(
                 "embedding backend failed (%s); routing this request with the "
@@ -138,7 +154,7 @@ class RoutingEngine:
             )
             degraded = True
             scores = await self._scores(
-                need, sources, self._lexical, self._lexical_centroids
+                need, sources, self._lexical, self._lexical_centroids, ephemeral
             )
         floor = (
             self._lexical_abstention_threshold if degraded else self._abstention_threshold
@@ -209,6 +225,7 @@ class RoutingEngine:
                 ),
                 ambiguous=[],
                 degraded=degraded,
+                abstention_code="no_match",
             )
 
         self._grade(ranked)
@@ -235,15 +252,20 @@ class RoutingEngine:
         sources: list[Source],
         embedder: Embedder,
         centroids: dict[tuple[str, str], list[float]],
+        ephemeral: frozenset[str] = frozenset(),
     ) -> dict[str, float]:
-        missing = [s for s in sources if (s.id, self._identity(s)) not in centroids]
+        # Drafts are looked up in a per-call copy, so they never enter the cache.
+        local = dict(centroids) if ephemeral else centroids
+        missing = [s for s in sources if (s.id, self._identity(s)) not in local]
         if missing:
             vectors = await embedder.embed([s.routing_text() for s in missing])
             for source, vector in zip(missing, vectors, strict=True):
-                centroids[(source.id, self._identity(source))] = vector
+                local[(source.id, self._identity(source))] = vector
+                if source.id not in ephemeral:
+                    centroids[(source.id, self._identity(source))] = vector
         need_vector = (await embedder.embed([need]))[0]
         return {
-            s.id: _dot(need_vector, centroids[(s.id, self._identity(s))])
+            s.id: _dot(need_vector, local[(s.id, self._identity(s))])
             for s in sources
         }
 
