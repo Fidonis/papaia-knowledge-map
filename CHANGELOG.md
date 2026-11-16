@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-16
+
+First published release; 0.1.0 was never released on its own, so this
+entry also lists the initial server.
+
 ### Added
 
 - Handling labels: a manifest's `handling` (`classification`,
@@ -62,6 +67,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   admin map settings add `refine_min_profiles` and `refine_min_occurrences`.
 - The navigator prompt states that handling labels are informational.
 - Masking moved into its own module shared by telemetry and refinement.
+- Dependencies: the `fastmcp` requirement is `>=3.2,<5` (#6); the locked
+  version stays at 3.4.11.
 
 ### Security
 
@@ -83,4 +90,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   placeholder (`CHANGE_ME`, `GENERATE_…`, …) disables the admin API with a
   log line instead of guarding it.
 
-[Unreleased]: https://github.com/Fidonis/papaia-knowledge-map/commits/main
+[Unreleased]: https://github.com/Fidonis/papaia-knowledge-map/compare/v0.2.0...main
+[0.2.0]: https://github.com/Fidonis/papaia-knowledge-map/releases/tag/v0.2.0
