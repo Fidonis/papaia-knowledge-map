@@ -24,14 +24,15 @@ search engine.
 | `find_knowledge_source(need, domain?, k?)` | Rank the sources for a distilled information need. Returns match grades, reasoning, every access path the caller may use with what it is best for, freshness — or an abstention with a machine-readable `abstention_code`. |
 | `plan_lookup(needs)` | Route the parts of a multi-subject question in one call; returns the routing per part and the combined access paths to enable. |
 | `find_agent(task)` | Rank agents (delegation targets) for a whole task — kept apart from the knowledge sources. An agent's `uses` lists only servers and entries the caller may know exist. |
-| `describe_source(source_id)` | The full manifest of one entry, access paths trimmed to the caller's roles. |
+| `describe_source(source_id)` | The full manifest of one entry, access paths and an agent's `uses` trimmed to the caller's roles. |
 | `list_topics()` | Compact role-trimmed index of all usable sources and agents, plus connected servers the map knows nothing about. |
 | `report_outcome(need, source_id, outcome, better_source_id?)` | Feedback after using a source: `answered`, `partial`, `empty` or `wrong_source`. Raw material for refinement suggestions. |
 
 Input limits are the same on every surface: `need`, `domain` and `task` at
-most 500 characters, ids at most 200, at most 20 needs per `plan_lookup`,
-`k` an integer. MCP tools answer a violation with a tool error, REST with
-400; REST bodies over 16 KB get 413.
+most 500 characters, ids at most 200, at most 20 needs per `plan_lookup`
+(every one of them is routed), `k` an integer. MCP tools answer a violation
+with a tool error, REST and the admin API (including a malformed probe
+draft) with 400; REST bodies over 16 KB get 413.
 
 | Resource / prompt | Purpose |
 |---|---|
@@ -133,7 +134,10 @@ access:
 ```
 
 The v0.1 single-path form (`mcp_server` + `key_tools`, top level or under
-`access:`) is still read and becomes one `mcp` path.
+`access:`) is still read and becomes one `mcp` path. Routing results still
+carry the v0.1 fields `mcp_server` and `key_tools`; both are derived from the
+paths the caller may use, so a path's own `required_roles` hide its server
+and tools there as well.
 
 ## Handling labels
 
@@ -235,7 +239,7 @@ assistant's own tool list.
 | `KM_DEFAULT_K` / `KM_MAX_K` | `4` / `8` | Result list size |
 | `KM_ROUTE_UNDECLARED` | `true` | Route undeclared MCP servers as unverified candidates |
 | `KM_TELEMETRY_DIR` | — | JSONL routing telemetry and refinement state; unset → off |
-| `KM_TELEMETRY_RETENTION_DAYS` | `30` | Raw records older than this are deleted; `0` disables telemetry |
+| `KM_TELEMETRY_RETENTION_DAYS` | `30` | Raw records older than this are deleted on the next write and never read again; `0` disables telemetry |
 | `KM_LEARNING_MODE` | `aggregate` | `off`: no need texts kept; `aggregate`: need texts masked when written, timestamps at day precision; `full`: need texts verbatim, full timestamps |
 | `KM_REFINE_MIN_OCCURRENCES` / `KM_REFINE_MIN_PROFILES` | `5` / `3` | Support a refinement candidate needs |
 | `KM_REFINE_MAX_LEARNED_EXAMPLES` | `10` | Cap on learned example queries per source |

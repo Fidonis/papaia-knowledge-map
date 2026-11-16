@@ -345,3 +345,24 @@ def test_admin_probe_validates_its_input(app_client):
             client.post("/admin/api/probe", json={"entry": DRAFT, "questions": ["a"]}).status_code
             == 401
         )
+
+
+@pytest.mark.parametrize(
+    "malformed",
+    [
+        {"access": [{"via": "mcp", "key_tools": 5}]},
+        {"example_queries": 7},
+        {"not_covered": 3},
+        {"generated_at": "yesterday"},
+    ],
+)
+def test_admin_probe_answers_a_malformed_draft_with_400(app_client, malformed):
+    make, _ = app_client
+    with make(admin_token=ADMIN) as client:
+        res = client.post(
+            "/admin/api/probe",
+            headers=bearer(ADMIN),
+            json={"entry": {**DRAFT, **malformed}, "questions": ["a"]},
+        )
+    assert res.status_code == 400
+    assert res.json()["error"].startswith("entry is malformed")

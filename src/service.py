@@ -34,6 +34,8 @@ from mapstore.models import (
     ON_DENIED_ACKNOWLEDGE,
     VIA_NONE,
     Source,
+    first_server,
+    tools_of,
 )
 from rbac import (
     denied_stub,
@@ -184,7 +186,8 @@ class MapService:
     # --------------------------------------------------------------- routing
     def _entry(self, ranked: RankedSource, viewer: Viewer, disclosable: set[str]) -> dict:
         source = ranked.source
-        access = [p.to_dict() for p in source.visible_access(viewer.roles)]
+        paths = source.visible_access(viewer.roles)
+        access = [p.to_dict() for p in paths]
         item: dict = {
             "source_id": source.id,
             "system": source.system,
@@ -198,9 +201,10 @@ class MapService:
             # existence and content class.
             "not_covered": visible_not_covered(source, disclosable),
             "access": access,
-            # v0.1 fields, derived from the first MCP-reachable path.
-            "mcp_server": source.mcp_server,
-            "key_tools": list(source.key_tools),
+            # v0.1 fields, derived from the caller's paths only: a path's own
+            # required_roles hide its server and tools here as well.
+            "mcp_server": first_server(paths),
+            "key_tools": list(tools_of(paths)),
             "depends_on": visible_depends_on(source, disclosable),
             "last_verified": source.generated_at.isoformat() if source.generated_at else None,
             "stale": source.stale(),
@@ -230,13 +234,19 @@ class MapService:
         *,
         record: bool = True,
         channel: str = "mcp",
+        ephemeral: frozenset[str] = frozenset(),
     ) -> dict:
+        """`ephemeral`: ids of entries that are not part of the rendered map
+        (a counter-check's patched entry); their centroids are not cached.
+        Internal only — no surface passes it."""
         check_text("need", need)
         check_text("domain", domain, required=False)
         k = check_k(k)
         visible, acknowledged, disclosable = self._split(viewer)
         query = need if not domain else f"{need}\nDomain: {domain}"
-        result = await self.engine.rank(query, self._routable(visible), k=self._clamp_k(k))
+        result = await self.engine.rank(
+            query, self._routable(visible), k=self._clamp_k(k), ephemeral=ephemeral
+        )
 
         code = result.abstention_code if result.abstention else None
         unmapped = self._unmapped(visible)
@@ -268,7 +278,11 @@ class MapService:
             payload["abstention_reason"] = _REASONS[code]
             if code == ABSTAIN_UNMAPPED:
                 payload["unmapped_servers"] = [
-                    {"source_id": s.id, "system": s.system, "key_tools": list(s.key_tools)}
+                    {
+                        "source_id": s.id,
+                        "system": s.system,
+                        "key_tools": list(tools_of(s.visible_access(viewer.roles))),
+                    }
                     for s in unmapped
                 ]
         if result.degraded:
@@ -348,6 +362,11 @@ class MapService:
             draft = parse_source({**declaration, "content_hash": "", "undeclared": False})
         except MapError as exc:
             raise InputError(str(exc)) from exc
+        except (TypeError, ValueError, AttributeError) as exc:
+            # parse_source relies on the renderer's types; a hand-edited draft
+            # (a number where a list belongs, a malformed timestamp) is the
+            # caller's error, not the server's.
+            raise InputError(f"entry is malformed: {exc}") from exc
         if draft.kind not in (KIND_SOURCE, KIND_REFERENCE):
             return {"routable": False, "results": []}
         hidden = {draft.id, *replaces}
@@ -399,7 +418,9 @@ class MapService:
         steps = []
         enable: list[dict] = []
         seen: set[tuple[str, str]] = set()
-        for need in needs[: self.settings.max_k]:
+        # Every accepted need is routed: MAX_NEEDS is the one cap, so a plan
+        # never drops parts of the question without saying so.
+        for need in needs:
             routed = await self.route(viewer, need, k=3, channel=channel)
             steps.append({"need": need, **routed})
             if routed["results"]:
@@ -454,8 +475,13 @@ class MapService:
             return {"error": "unknown_source", "source_id": source_id}
         if roles is not None and not source.visible_to(roles):
             return denied_stub(source)
-        _, _, disclosable = self._split(viewer)
+        visible, _, disclosable = self._split(viewer)
         data = sanitize_manifest(source, disclosable, roles)
+        if roles is not None and "uses" in data:
+            # The same trimming find_agent applies: an agent bundling a hidden
+            # source must not name it in its manifest either.
+            reachable = _reachable_names(visible, roles)
+            data["uses"] = [u for u in source.uses if u in reachable]
         data["stale"] = source.stale()
         return data
 

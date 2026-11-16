@@ -365,8 +365,10 @@ class _ProbeService:
 
         original = service.store.get(target)
         raw = {**original.raw, **patch}
+        self._target = target
         # A fresh identity keeps the engine from serving the cached centroid
-        # of the unpatched entry.
+        # of the unpatched entry; `ephemeral` in route() keeps the patched
+        # centroid out of the shared cache in turn.
         raw["content_hash"] = (
             "probe:"
             + hashlib.sha256(
@@ -382,4 +384,5 @@ class _ProbeService:
 
     async def route(self, *args, **kwargs):
         kwargs["record"] = False
+        kwargs["ephemeral"] = frozenset({self._target})
         return await self._inner.route(*args, **kwargs)

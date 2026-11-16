@@ -2,7 +2,7 @@
 
 Run from inside src/ (the uv project root):
 
-    KM_MAP_DIR=/path/to/map uv run python ../eval/run_eval.py ../eval/goldset.yaml
+    KM_MAP_DIR=/path/to/map uv run python ../eval/run_eval.py ../eval/goldenset.yaml
 
 Routes every question exactly as a caller would see it — role trimming (per
 question `roles`), entry kinds, abstention codes, both abstention floors — and

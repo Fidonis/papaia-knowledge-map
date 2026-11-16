@@ -183,6 +183,9 @@ async def test_probe_service_scores_the_patched_text_not_the_cached_one(make_map
         score["wiki.main"]
         > {r["source_id"]: r["confidence"] for r in before["results"]}["wiki.main"]
     )
+    # The patched entry never enters the cache that serves the rendered map.
+    cached = [*svc.engine._centroids, *svc.engine._lexical_centroids]
+    assert cached and not any(identity.startswith("probe:") for _, identity in cached)
 
 
 def test_any_drop_in_a_metric_is_a_regression():
@@ -214,6 +217,22 @@ def test_retention_prunes_old_day_files(tmp_path):
         need="x", domain=None, roles=frozenset(), shortlist=[], abstention=True, ambiguous=[]
     )
     assert not (tmp_path / f"routing-{old}.jsonl").exists()
+
+
+def test_expired_day_files_are_not_read_before_the_next_write(tmp_path):
+    # No write since the file expired, so it still exists — but no view may
+    # read it, however wide the requested window.
+    old = (datetime.now(UTC) - timedelta(days=40)).strftime("%Y-%m-%d")
+    recent = (datetime.now(UTC) - timedelta(days=2)).strftime("%Y-%m-%d")
+    for day in (old, recent):
+        (tmp_path / f"routing-{day}.jsonl").write_text(
+            json.dumps({"event": "route", "ts": day, "need": day}) + "\n", encoding="utf-8"
+        )
+    telemetry = Telemetry(str(tmp_path), retention_days=30)
+    assert [e["need"] for e in telemetry.events(days=365)] == [recent]
+    assert [e["need"] for e in telemetry.events()] == [recent]
+    assert [e["need"] for e in telemetry.events(days=1)] == []
+    assert (tmp_path / f"routing-{old}.jsonl").exists()
 
 
 def test_learning_mode_off_keeps_no_need_texts(tmp_path):

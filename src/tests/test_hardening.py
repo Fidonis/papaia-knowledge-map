@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import stat
 from datetime import UTC, datetime
 
@@ -16,7 +17,7 @@ from fastmcp.exceptions import ToolError
 import mcp_app.tools as tools_module
 from config import MIN_ADMIN_TOKEN_LEN, Settings, admin_token_problem
 from mcp_app.server import create_mcp, create_service
-from service import MAX_NEEDS, MAX_TEXT_LEN, InputError
+from service import MAX_NEEDS, MAX_TEXT_LEN, InputError, Viewer
 from telemetry import SALT_FILE, Telemetry, roles_hash
 from tests.conftest import source_dict
 from tests.test_http_api import ADMIN, app_client, bearer  # noqa: F401 — fixture
@@ -79,6 +80,86 @@ async def test_describe_of_an_inventory_entry_respects_its_roles(make_map):
     assert svc.describe(as_roles("hr"), "mcp.payroll")["id"] == "mcp.payroll"
     topics = svc.topics(as_roles("staff"))
     assert "Payroll" not in json.dumps(topics)
+
+
+async def test_describe_of_an_agent_names_only_servers_the_caller_may_know(make_map):
+    svc = service_for(make_map([CRM, PAYROLL, PAYROLL_SERVER, HR_AGENT]))
+    staff = svc.describe(as_roles("staff"), "agent.staff")
+    assert staff["uses"] == ["CRM"]
+    assert "Payroll" not in json.dumps(staff, default=str)
+    assert svc.describe(as_roles("staff", "hr"), "agent.staff")["uses"] == ["CRM", "Payroll"]
+    # The administrator's view stays unrestricted.
+    admin = svc.describe(Viewer(roles=None), "agent.staff")
+    assert admin["uses"] == ["CRM", "Payroll", "Unknown server"]
+
+
+# A live path only HR may use, listed before a snapshot everyone may search.
+LIVE_FIRST = source_dict(
+    "hr.handbook",
+    system="HR handbook",
+    coverage="Vacation rules, sick leave, travel expenses",
+    example_queries=["how many vacation days do I have"],
+    access=[
+        {
+            "via": "mcp",
+            "target": "PayrollLive",
+            "key_tools": ["get_salary_of_employee"],
+            "required_roles": ["hr"],
+        },
+        {
+            "via": "rag",
+            "target": "Qdrant",
+            "collection": "hr-public",
+            "key_tools": ["search_collection_by_text"],
+        },
+    ],
+)
+RESTRICTED_PATH_NAMES = ("PayrollLive", "get_salary_of_employee")
+
+
+async def test_v01_fields_follow_the_paths_the_caller_may_use(make_map):
+    svc = service_for(make_map([LIVE_FIRST]))
+    need = "how many vacation days"
+    staff = await svc.route(as_roles("staff"), need, record=False)
+    (top,) = staff["results"]
+    assert top["mcp_server"] == "Qdrant"
+    assert top["key_tools"] == ["search_collection_by_text"]
+    plan = await svc.plan(as_roles("staff"), [need])
+    for payload in (staff, plan):
+        dumped = json.dumps(payload)
+        assert not any(name in dumped for name in RESTRICTED_PATH_NAMES)
+    (hr_top,) = (await svc.route(as_roles("hr"), need, record=False))["results"]
+    assert hr_top["mcp_server"] == "PayrollLive"
+    assert hr_top["key_tools"] == ["get_salary_of_employee", "search_collection_by_text"]
+
+
+UNDECLARED_FILES = {
+    "id": "mcp.files",
+    "kind": "mcp",
+    "system": "File server",
+    "undeclared": True,
+    "coverage": "Inventoried file server",
+    "access": [
+        {"via": "mcp", "target": "Files", "key_tools": ["list_files"]},
+        {
+            "via": "mcp",
+            "target": "Files",
+            "key_tools": ["read_salary_sheet"],
+            "required_roles": ["hr"],
+        },
+    ],
+}
+
+
+async def test_unmapped_servers_list_only_the_tools_the_caller_may_use(make_map):
+    svc = service_for(make_map([WIKI, UNDECLARED_FILES]), route_undeclared=False)
+    need = "canteen lunch menu"
+    staff = await svc.route(as_roles("staff"), need, record=False)
+    assert staff["abstention_code"] == "no_match_unmapped"
+    (server,) = staff["unmapped_servers"]
+    assert server["key_tools"] == ["list_files"]
+    (hr_server,) = (await svc.route(as_roles("hr"), need, record=False))["unmapped_servers"]
+    assert hr_server["key_tools"] == ["list_files", "read_salary_sheet"]
 
 
 # ------------------------------------------------------------ S2: input caps
@@ -216,7 +297,8 @@ def test_role_hash_is_keyed_with_a_private_installation_salt(tmp_path):
     first = Telemetry(str(tmp_path / "a"))
     hashed = first.roles_hash(roles)
     salt = tmp_path / "a" / SALT_FILE
-    assert stat.S_IMODE(salt.stat().st_mode) == 0o600
+    if os.name != "nt":  # Windows has no POSIX modes; os.open's 0o600 is not observable
+        assert stat.S_IMODE(salt.stat().st_mode) == 0o600
     # stable across restarts of the same installation …
     assert Telemetry(str(tmp_path / "a")).roles_hash(roles) == hashed
     # … but not linkable across installations, nor to an unkeyed hash

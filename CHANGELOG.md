@@ -65,12 +65,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
-- `find_agent` names in `uses` only servers and entries the caller may know
-  exist; an agent bundling a hidden source no longer reveals it.
+- `find_agent` and `describe_source` name in an agent's `uses` only servers
+  and entries the caller may know exist; an agent bundling a hidden source
+  no longer reveals it.
+- The v0.1 fields `mcp_server` and `key_tools` of a routing result, and the
+  tools listed for `unmapped_servers`, come only from the access paths the
+  caller may use: a path's own `required_roles` hide its server and tools
+  there as well.
 - Input caps on every surface: need, domain and task at most 500 characters,
-  ids at most 200, at most 20 needs per plan, `k` must be an integer. REST
-  answers violations with 400 and bodies over 16 KB with 413; MCP tools
-  answer with a tool error. Admin simulation validates `roles` and `k`.
+  ids at most 200, at most 20 needs per plan (each of them routed), `k` must
+  be an integer. REST answers violations with 400 and bodies over 16 KB with
+  413; MCP tools answer with a tool error. Admin simulation validates `roles`
+  and `k`; the admin probe answers a malformed draft with 400.
+- Telemetry views never read day files past the retention window, also while
+  no write has deleted them yet.
 - An admin token that is shorter than 24 characters or looks like a
   placeholder (`CHANGE_ME`, `GENERATE_…`, …) disables the admin API with a
   log line instead of guarding it.

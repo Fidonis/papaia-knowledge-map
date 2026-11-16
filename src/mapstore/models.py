@@ -25,6 +25,7 @@ duplicating the source.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
@@ -156,6 +157,25 @@ class AccessPath:
         return data
 
 
+def first_server(paths: Iterable[AccessPath]) -> str | None:
+    """First MCP-reachable target among `paths` — the v0.1 single-path view.
+
+    Callers pass the paths a viewer may use, not all of an entry's paths: a
+    path's own `required_roles` must hide its target and tools as well."""
+    for path in paths:
+        if path.via in (VIA_MCP, VIA_RAG) and path.target:
+            return path.target
+    return None
+
+
+def tools_of(paths: Iterable[AccessPath]) -> tuple[str, ...]:
+    """The key tools of `paths`, in order, without duplicates."""
+    tools: list[str] = []
+    for path in paths:
+        tools.extend(t for t in path.key_tools if t not in tools)
+    return tuple(tools)
+
+
 @dataclass(frozen=True)
 class Source:
     id: str
@@ -187,19 +207,15 @@ class Source:
 
     @property
     def mcp_server(self) -> str | None:
-        """First MCP-reachable target — the v0.1 single-path view, kept for
-        callers that predate access paths."""
-        for path in self.access:
-            if path.via in (VIA_MCP, VIA_RAG) and path.target:
-                return path.target
-        return None
+        """First MCP-reachable target over ALL paths, unrestricted — for the
+        renderer-facing and admin views only. Caller-facing responses use
+        `first_server(source.visible_access(roles))`."""
+        return first_server(self.access)
 
     @property
     def key_tools(self) -> tuple[str, ...]:
-        tools: list[str] = []
-        for path in self.access:
-            tools.extend(t for t in path.key_tools if t not in tools)
-        return tuple(tools)
+        """Key tools over ALL paths, unrestricted — see `mcp_server`."""
+        return tools_of(self.access)
 
     @property
     def reachable(self) -> bool:

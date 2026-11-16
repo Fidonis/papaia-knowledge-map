@@ -160,15 +160,18 @@ class Telemetry:
 
     def events(self, days: int | None = None) -> Iterator[dict]:
         """All records of the last `days` days (all retained ones if None),
-        oldest first. Unknown or torn lines are skipped."""
+        oldest first. Unknown or torn lines are skipped.
+
+        Never reaches past the retention window: expired day files are only
+        deleted on the next write, and an idle server must not serve them to
+        the admin views in the meantime."""
         if self._dir is None or not self._dir.is_dir():
             return
-        cutoff = None
-        if days is not None:
-            cutoff = (datetime.now(UTC) - timedelta(days=days)).strftime("%Y-%m-%d")
+        window = self._retention if days is None else min(timedelta(days=days), self._retention)
+        cutoff = (datetime.now(UTC) - window).strftime("%Y-%m-%d")
         for path in sorted(self._dir.glob("routing-*.jsonl")):
             day = path.stem.removeprefix("routing-")
-            if cutoff and day < cutoff:
+            if day < cutoff:
                 continue
             try:
                 lines = path.read_text(encoding="utf-8").splitlines()

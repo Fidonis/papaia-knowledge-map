@@ -217,6 +217,14 @@ async def test_plan_lookup_collects_paths_to_enable(make_map):
     assert ("mcp", "MediaWiki") in targets and ("mcp", "erp") in targets
 
 
+async def test_plan_routes_every_accepted_need(make_map):
+    # More needs than max_k: none of them may be dropped silently.
+    svc = service_for(make_map([WIKI]))
+    needs = [f"escalation procedure step {i}" for i in range(svc.settings.max_k + 4)]
+    plan = await svc.plan(as_roles("staff"), needs)
+    assert [step["need"] for step in plan["steps"]] == needs
+
+
 # ------------------------------------------------------------ feedback
 async def test_outcome_for_hidden_source_is_dropped_silently(make_map, tmp_path):
     svc = service_for(make_map([WIKI, ERP]), tmp_path / "t")
