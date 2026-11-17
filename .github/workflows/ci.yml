@@ -8,7 +8,7 @@ on:
 
 jobs:
   python:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, org-ci]
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
@@ -22,7 +22,7 @@ jobs:
         run: uv run --frozen pytest -q
 
   docker:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, org-ci]
     steps:
       - uses: actions/checkout@v7
       - name: Hadolint
@@ -32,7 +32,7 @@ jobs:
 
   pr-title:
     if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, org-ci]
     permissions:
       pull-requests: read
     steps:

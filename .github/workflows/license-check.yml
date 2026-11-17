@@ -21,18 +21,18 @@ permissions:
 jobs:
   copyleft-check:
     name: Reject copyleft dependencies
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, org-ci]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
-        with:
-          python-version: '3.12'
-
+      # The self-hosted runner cannot install system packages, so uv also
+      # provides the Python interpreter instead of actions/setup-python.
       - name: Install uv
-        run: pip install uv
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78  # v7.6.0
+        with:
+          version: "0.9.24"
+          python-version: '3.12'
 
       - name: Install src dependencies into a venv
         working-directory: src
@@ -49,10 +49,13 @@ jobs:
           # Categories we refuse: GPL / LGPL / AGPL / OSL / EUPL / SSPL.
           # MPL alone is allowed; if it ever needs to be tightened, add it
           # to the regex and update CONTRIBUTING.md accordingly.
-          uv run --no-sync pip-licenses --format=json > /tmp/licenses.json
-          python - <<'PY'
-          import json, re, sys
-          with open("/tmp/licenses.json") as f:
+          # RUNNER_TEMP instead of /tmp: the self-hosted runner is shared, and
+          # /tmp outlives the job. The interpreter is the one uv set up.
+          licenses="${RUNNER_TEMP}/licenses.json"
+          uv run --no-sync pip-licenses --format=json > "$licenses"
+          LICENSES_JSON="$licenses" uv run --no-sync python - <<'PY'
+          import json, os, re, sys
+          with open(os.environ["LICENSES_JSON"]) as f:
               entries = json.load(f)
           # Matches both SPDX-ish ids (GPL-3.0, LGPLv2.1) and the long
           # classifier spellings pip-licenses emits, e.g.
@@ -86,20 +89,20 @@ jobs:
     name: Refresh THIRD_PARTY_LICENSES.md
     needs: copyleft-check
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, org-ci]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
-        with:
-          python-version: '3.12'
-
+      # The self-hosted runner cannot install system packages, so uv also
+      # provides the Python interpreter instead of actions/setup-python.
       - name: Install uv
-        run: pip install uv
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78  # v7.6.0
+        with:
+          version: "0.9.24"
+          python-version: '3.12'
 
       - name: Install src dependencies into a venv
         working-directory: src
