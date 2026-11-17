@@ -35,8 +35,11 @@ ENV PYTHONUNBUFFERED=1 \
 # /telemetry is pre-created app-owned: a named volume mounted there inherits
 # this ownership on first use — created on the fly by the engine it would be
 # root-owned and every JSONL append would fail silently.
-RUN groupadd --system app \
-    && useradd --system --gid app --home-dir /app --shell /usr/sbin/nologin app \
+# UID/GID 999 are pinned so that USER can be numeric (hosts and Kubernetes'
+# runAsNonRoot cannot resolve a name); 999 is what useradd --system assigned
+# before, so existing /telemetry volumes keep their ownership.
+RUN groupadd --system --gid 999 app \
+    && useradd --system --uid 999 --gid app --home-dir /app --shell /usr/sbin/nologin app \
     && mkdir -p /telemetry \
     && chown app:app /telemetry
 
@@ -45,7 +48,7 @@ WORKDIR /app
 COPY --from=builder /opt/venv /opt/venv
 COPY src/ /app/
 
-USER app
+USER 999:999
 
 # Ownership marker read by the MCP Registry at publish time; the value MUST
 # equal the `name` field in server.json or the publish is rejected.
