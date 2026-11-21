@@ -17,6 +17,8 @@ services:
       # (write and rename) is then seen in the container without a restart.
       - ${AUTHZ_SECURITY_HOST_DIR:?point at the directory holding azp-allowlist.json}:/run/papaia/security:ro
       - ${KM_MAP_HOST_DIR:?point at the rendered map directory}:/map:ro
+      # Inside the platform: the catalog directory (services.json), read-only.
+      # - ${PAPAIA_PLATFORM_HOST_DIR:?point at the platform directory}:/run/papaia/platform:ro
       - knowledge-map-telemetry:/telemetry
     ports:
       - "${KM_HOST_IP:-127.0.0.1}:${KM_EXT_PORT:-8200}:8200"

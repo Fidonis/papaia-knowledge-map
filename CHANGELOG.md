@@ -24,6 +24,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `PK-ACCESS-001`) and write one `papaia.audit/1` row to the logger
   `papaia_knowledge_map.audit`. The rows go to standard error as plain JSON
   lines regardless of `LOG_LEVEL`.
+- **Breaking:** connected MCP servers are inventoried from the platform
+  catalog (`KM_CATALOG_FILE`, default `/run/papaia/platform/services.json`),
+  read with the kit's catalog reader. A new catalog entry appears as
+  `mcp.<catalog id>` without a change to the map or the settings.
+  `access[].key_tools` of a path into a catalog entry are that entry's
+  operation names; undeclared names are dropped and logged. While the
+  catalog file exists, rendered manifests of kind `mcp` are ignored.
+- The admin map view reports the catalog reader's state under `catalog`.
 
 ### Migration
 
@@ -35,6 +43,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
    `mcp-knowledge-map` only.
 3. Callers that forwarded tokens of another audience exchange them for this
    audience instead.
+4. Mount the platform directory holding `services.json` read-only (the
+   compose example takes it from `PAPAIA_PLATFORM_HOST_DIR`). Point access
+   paths at catalog ids (`target: paperless.documents`) instead of chat client
+   server names, and name only operations the entry declares in `key_tools`.
 
 ### Removed
 

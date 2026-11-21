@@ -44,6 +44,10 @@ def _env_float(name: str, default: float) -> float:
     return float(raw) if raw is not None else default
 
 
+DEFAULT_CATALOG_FILE = "/run/papaia/platform/services.json"
+MAX_PATH_LEN = 4096
+
+
 @dataclass(frozen=True)
 class Settings:
     # --- OIDC resource server ---
@@ -69,6 +73,10 @@ class Settings:
 
     # --- Map input ---
     map_dir: str = "/map"
+    # The platform catalog, mounted read-only by the core. Its `mcp` entries
+    # are the map's inventory of connected servers; absent means stand-alone
+    # operation without the platform.
+    catalog_file: str = DEFAULT_CATALOG_FILE
 
     # --- Routing ---
     # OpenAI-compatible embeddings endpoint (e.g. LiteLLM). When unset, the
@@ -155,6 +163,18 @@ JWKS_CACHE_TTL_RANGE = (30, 3600)
 MAX_UPSTREAM_ORIGINS_LEN = 4096
 
 
+def _catalog_file(raw: str | None) -> str:
+    """An absolute path of printable characters; the default when unset."""
+    if raw is None or raw == "":
+        return DEFAULT_CATALOG_FILE
+    if len(raw) > MAX_PATH_LEN or not raw.startswith("/") or not raw.isprintable():
+        raise ConfigError(
+            f"KM_CATALOG_FILE must be an absolute path of at most {MAX_PATH_LEN} "
+            "printable characters"
+        )
+    return raw
+
+
 def _upstream_origins(raw: str | None) -> Mapping[str, tuple[str, ...]]:
     """AUTHZ_UPSTREAM_ORIGINS: a JSON object of chain holder -> list of
     origins. The names themselves are checked by the check chain at start."""
@@ -221,6 +241,7 @@ def get_settings() -> Settings:
         authz_trust=trust,
         authz_upstream_origins=_upstream_origins(_env("AUTHZ_UPSTREAM_ORIGINS")),
         map_dir=_env("KM_MAP_DIR", "/map") or "/map",
+        catalog_file=_catalog_file(_env("KM_CATALOG_FILE")),
         embedding_api_url=_env("KM_EMBEDDING_API_URL"),
         embedding_api_key=_env("KM_EMBEDDING_API_KEY"),
         embedding_model=_env("KM_EMBEDDING_MODEL", "nomic-embed-text") or "nomic-embed-text",

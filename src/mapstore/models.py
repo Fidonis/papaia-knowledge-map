@@ -11,8 +11,8 @@ source     a knowledge source — where information lives (the default)
 reference  a place where information lives that no assistant can reach (a
            file share without a connector, a paper archive): routing to it
            tells the caller to name the location instead of calling a tool
-mcp        a connected MCP server — an access path, inventoried from the chat
-           client's configuration. Only routable while no source declares it
+mcp        a connected MCP server — an access path, inventoried from the platform
+           catalog (`mapstore.catalog`). Only routable while no source declares it
            (`undeclared`): then it is the only hint that something might know
 agent      an agent — a delegation target bundling access paths and
            instructions, reachable in the chat client or over Agent2Agent

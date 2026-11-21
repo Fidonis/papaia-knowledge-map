@@ -80,7 +80,7 @@ Every entry has a `kind`:
 |---|---|---|
 | `source` (default) | A knowledge source — where information lives | `find_knowledge_source` |
 | `reference` | A place where information lives that no tool reaches (a file share without a connector, a paper archive). Results tell the caller to name the location and call nothing. | `find_knowledge_source` |
-| `mcp` | A connected MCP server, inventoried from the chat client's configuration. With `undeclared: true` (no source describes it) it is routed as an *unverified* last hint, or only named in `no_match_unmapped` abstentions (`KM_ROUTE_UNDECLARED=false`). | see left |
+| `mcp` | A connected MCP server, inventoried from the [platform catalog](#connected-servers-from-the-platform-catalog). With `undeclared: true` (no source describes it) it is routed as an *unverified* last hint, or only named in `no_match_unmapped` abstentions (`KM_ROUTE_UNDECLARED=false`). | see left |
 | `agent` | A delegation target bundling access paths and instructions, in the chat client or over Agent2Agent | `find_agent` |
 
 A source can be reachable over **several access paths** — the wiki live over
@@ -139,6 +139,40 @@ The v0.1 single-path form (`mcp_server` + `key_tools`, top level or under
 carry the v0.1 fields `mcp_server` and `key_tools`; both are derived from the
 paths the caller may use, so a path's own `required_roles` hide its server
 and tools there as well.
+
+### Connected servers from the platform catalog
+
+Inside the platform the core renders the catalog `platform/services.json`
+(format `papaia.platform-services/1`) and mounts it read-only. The server
+reads it from `KM_CATALOG_FILE` with the platform kit's catalog reader:
+schema check with unknown fields rejected, per-entry `content_hash`, the last
+valid version kept when the file is broken, a changed file picked up within
+30 seconds. Every entry with `kind: mcp` becomes one entry of kind `mcp` with
+the id `mcp.<catalog id>`:
+
+- **A new catalog entry appears in the map without any change** to the map or
+  the settings; a removed one leaves it.
+- **Ids are shared.** A source whose `id` equals the catalog entry's `id`, or
+  that names that `id` as the `target` of an `mcp` or `rag` access path,
+  describes the server; every other server is `undeclared`.
+- **`access[].key_tools` are operation names of the catalog entry.** A name the
+  entry does not declare is dropped from the answer and logged: a tool without
+  a description has an unknown effect and the highest data class, so the map
+  never recommends it. The inventory entry itself recommends only operations
+  with effect `read`.
+- `describe_source` shows each operation with `effect` and `data_class_max`
+  exactly as the catalog declares them, and the entry's provenance (`id`,
+  `provider`, `version`, `content_hash`). Internal addresses, audiences,
+  approved clients and schemas never reach a caller.
+- An inventoried server inherits the roles of the sources that reach it, so a
+  server behind a hidden source stays hidden too.
+- The catalog is the only inventory: while the file exists, rendered
+  manifests of kind `mcp` are ignored. Without the file (stand-alone
+  operation without the platform) the rendered map is served as it is.
+- The catalog's entry of this server (audience `OIDC_AUDIENCE`) is not listed.
+
+The admin map view (`/admin/api/map`) reports the reader's state under
+`catalog` (`ok`, `absent`, `error` naming place and rule only, `digest`).
 
 ## Handling labels
 
@@ -279,6 +313,7 @@ The admin API is not part of the chain; it stays behind `KM_ADMIN_TOKEN`.
 | `AUTHZ_TRUST` | `addon` | `platform` admits a token with several audiences from the chat client |
 | `AUTHZ_UPSTREAM_ORIGINS` | — | JSON object: chain holder → its one allowed origin |
 | `KM_MAP_DIR` | `/map` | Rendered map directory (read-only) |
+| `KM_CATALOG_FILE` | `/run/papaia/platform/services.json` | Platform catalog (read-only), absolute path; absent → stand-alone operation |
 | `KM_EMBEDDING_API_URL` | — | OpenAI-compatible base URL (`…/v1`); unset → lexical fallback |
 | `KM_EMBEDDING_API_KEY` | — | Key for that endpoint |
 | `KM_EMBEDDING_MODEL` | `nomic-embed-text` | Embedding model name |

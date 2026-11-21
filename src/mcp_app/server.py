@@ -6,6 +6,7 @@ import logging
 from collections.abc import Callable
 
 from fastmcp import FastMCP
+from papaia_kit.catalog import ServicesReader
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse
@@ -88,7 +89,11 @@ def build_authz(settings: Settings, *, jwks: Callable[[], object] | None = None)
 def create_app(settings: Settings, *, authz: ServerAuthz | None = None) -> Starlette:
     """Build the ASGI app: MCP routes + check chain middleware + /health."""
     authz = authz or build_authz(settings)
-    store = MapStore(settings.map_dir)
+    store = MapStore(
+        settings.map_dir,
+        catalog=ServicesReader(settings.catalog_file),
+        self_audience=settings.oidc_audience,
+    )
     service = create_service(settings, store)
     mcp = create_mcp(service)
 

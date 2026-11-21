@@ -18,7 +18,9 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from papaia_kit.catalog import ServicesReader
 
+from .catalog import merge_inventory
 from .models import (
     KIND_REFERENCE,
     KIND_SOURCE,
@@ -185,17 +187,61 @@ def parse_source(data: dict[str, Any]) -> Source:
 
 
 class MapStore:
-    """In-memory view of the rendered map, reloaded when files change."""
+    """In-memory view of the rendered map, reloaded when files change.
 
-    def __init__(self, map_dir: str | Path) -> None:
+    With a `catalog` reader the connected servers come from the platform
+    catalog (`mapstore.catalog`); the merged view is rebuilt whenever the map
+    or the accepted catalog version changes."""
+
+    def __init__(
+        self,
+        map_dir: str | Path,
+        *,
+        catalog: ServicesReader | None = None,
+        self_audience: str | None = None,
+    ) -> None:
         self._dir = Path(map_dir)
         self._sources: dict[str, Source] = {}
         self._signature: tuple[tuple[str, float], ...] | None = None
+        self._catalog = catalog
+        self._self_audience = self_audience
+        self._merged: dict[str, Source] = {}
+        self._merged_key: tuple[object, ...] | None = None
+
+    @property
+    def directory(self) -> Path:
+        return self._dir
 
     @property
     def sources(self) -> dict[str, Source]:
         self._maybe_reload()
-        return self._sources
+        if self._catalog is None:
+            return self._sources
+        current = self._catalog.get()
+        status = self._catalog.status
+        if current is None and status.absent:
+            # Stand-alone operation: no platform, no catalog file.
+            return self._sources
+        key = (self._signature, None if current is None else current.digest)
+        if key != self._merged_key:
+            self._merged = merge_inventory(self._sources, current, self._self_audience)
+            self._merged_key = key
+        return self._merged
+
+    def catalog_status(self) -> dict[str, object] | None:
+        """State of the catalog reader for the management view; None without
+        a catalog. Problems name place and rule only, never values."""
+        if self._catalog is None:
+            return None
+        self._catalog.get()
+        status = self._catalog.status
+        return {
+            "path": str(status.path),
+            "ok": status.ok,
+            "absent": status.absent,
+            "error": status.error,
+            "digest": status.digest,
+        }
 
     def get(self, source_id: str) -> Source | None:
         return self.sources.get(source_id)

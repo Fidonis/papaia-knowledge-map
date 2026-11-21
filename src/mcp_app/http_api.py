@@ -276,7 +276,14 @@ def admin_routes(service: MapService) -> list[Route]:
             entries.append(data)
         # Manifests come from YAML, which parses timestamps into datetimes.
         payload = json.loads(
-            json.dumps({"entries": entries, "settings": _public_settings(settings)}, default=str)
+            json.dumps(
+                {
+                    "entries": entries,
+                    "catalog": service.store.catalog_status(),
+                    "settings": _public_settings(settings),
+                },
+                default=str,
+            )
         )
         return JSONResponse(payload)
 

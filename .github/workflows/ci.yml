@@ -20,6 +20,11 @@ jobs:
       - name: Tests
         working-directory: src
         run: uv run --frozen pytest -q
+      - name: Conformance (catalog consumer)
+        # The shared reader vectors of the pinned kit against the reader this
+        # server uses for the platform catalog.
+        working-directory: src
+        run: uv run --frozen papaia-kit conformance catalog-consumer --junit "${RUNNER_TEMP}/conformance-catalog.xml"
 
   docker:
     runs-on: [self-hosted, org-ci]
