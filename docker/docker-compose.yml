@@ -11,7 +11,11 @@ services:
     environment:
       KM_MAP_DIR: /map
       KM_TELEMETRY_DIR: /telemetry
+      AUTHZ_ALLOWLIST_FILE: /run/papaia/security/azp-allowlist.json
     volumes:
+      # The directory is mounted, not the file: a file replaced on the host
+      # (write and rename) is then seen in the container without a restart.
+      - ${AUTHZ_SECURITY_HOST_DIR:?point at the directory holding azp-allowlist.json}:/run/papaia/security:ro
       - ${KM_MAP_HOST_DIR:?point at the rendered map directory}:/map:ro
       - knowledge-map-telemetry:/telemetry
     ports:

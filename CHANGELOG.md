@@ -7,6 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** tokens are checked by the shared check chain of the platform
+  kit (`papaia-kit` 0.1.1, vendored). A token must carry exactly the audience
+  `OIDC_AUDIENCE`, come from a client released in the allow list file
+  (`AUTHZ_ALLOWLIST_FILE`) and belong to a person; service account tokens are
+  refused. The `scope` claim, `realm_access` and `resource_access` are never
+  read; roles come from the flat `roles` claim.
+- **Breaking:** `OIDC_AUDIENCE` takes one audience. `OIDC_ALLOWED_AZP` and
+  `OIDC_ROLES_CLAIM` are no longer read; the server refuses to start when
+  they are set, so no deployment runs with weaker checks than it expects.
+  `OIDC_ISSUER_URL` must be the exact https issuer. `OIDC_JWKS_CACHE_TTL`
+  now ranges from 30 to 3600 (default 300).
+- Refusals answer with `application/problem+json` (`PK-AUTH-001`,
+  `PK-ACCESS-001`) and write one `papaia.audit/1` row to the logger
+  `papaia_knowledge_map.audit`. The rows go to standard error as plain JSON
+  lines regardless of `LOG_LEVEL`.
+
+### Migration
+
+1. Mount the directory holding the allow list (`azp-allowlist.json`)
+   read-only and point `AUTHZ_ALLOWLIST_FILE` at the file in it (the compose
+   example takes the host directory from `AUTHZ_SECURITY_HOST_DIR`). Without
+   a valid file every token is refused.
+2. Remove `OIDC_ALLOWED_AZP` and `OIDC_ROLES_CLAIM`; set `OIDC_AUDIENCE` to
+   `mcp-knowledge-map` only.
+3. Callers that forwarded tokens of another audience exchange them for this
+   audience instead.
+
+### Removed
+
+- `python-jose` (with `ecdsa`, `rsa`, `pyasn1`, `six`).
+
 ## [0.2.0] - 2026-11-16
 
 First published release; 0.1.0 was never released on its own, so this

@@ -405,6 +405,6 @@ def _public_settings(settings) -> dict:
         "refine_min_occurrences": settings.refine_min_occurrences,
         "embedder": "api" if settings.embedding_api_url else "lexical",
         "embedding_model": settings.embedding_model if settings.embedding_api_url else None,
-        "audiences": list(settings.oidc_audiences),
+        "audiences": [settings.oidc_audience],
         "goldset_configured": bool(settings.goldset_path),
     }

@@ -11,6 +11,7 @@ import logging
 
 import uvicorn
 
+from auth.authz import configure_audit_logger
 from config import get_settings
 from mcp_app.server import create_app
 
@@ -20,6 +21,9 @@ def _configure_logging(level: str) -> None:
         level=level.upper(),
         format="%(asctime)s %(levelname)-8s %(name)s - %(message)s",
     )
+    # Audit rows of refusals are records, not diagnostics: they keep their own
+    # level and handler whatever `level` is.
+    configure_audit_logger()
 
 
 def main() -> None:

@@ -20,13 +20,13 @@
       "environmentVariables": [
         {
           "name": "OIDC_ISSUER_URL",
-          "description": "OIDC issuer / realm URL, e.g. https://kc.example.com/realms/myrealm",
+          "description": "Exact https issuer of the access tokens, e.g. https://kc.example.com/realms/myrealm",
           "format": "string",
           "isRequired": true
         },
         {
           "name": "OIDC_AUDIENCE",
-          "description": "Expected aud claim of incoming access tokens, e.g. mcp-knowledge-map",
+          "description": "The one audience of this server: mcp-knowledge-map",
           "format": "string",
           "isRequired": true
         },

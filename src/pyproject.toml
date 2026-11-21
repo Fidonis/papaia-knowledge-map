@@ -8,7 +8,7 @@ license = { file = "../LICENSE" }
 dependencies = [
     "fastmcp>=3.2,<5",
     "httpx>=0.27",
-    "python-jose[cryptography]>=3.3",
+    "papaia-kit==0.1.1",
     "pyyaml>=6.0",
     "uvicorn>=0.30",
 ]
@@ -19,6 +19,11 @@ dev = [
     "pytest-asyncio>=0.24",
     "ruff>=0.6",
 ]
+
+[tool.uv.sources]
+# The kit is vendored with its SHA-256 in kit.lock; it is never resolved from
+# a package index.
+papaia-kit = { path = "../vendor/papaia-kit/0.1.1/papaia_kit-0.1.1-py3-none-any.whl" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

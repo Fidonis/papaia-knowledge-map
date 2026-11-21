@@ -17,6 +17,9 @@ WORKDIR /build
 # Copy only the dependency manifests first so this layer stays cached when
 # application code changes but dependencies do not.
 COPY src/pyproject.toml src/uv.lock ./
+# The vendored papaia-kit wheel is a path dependency (../vendor from the
+# project directory); uv.lock pins its SHA-256.
+COPY vendor/ /vendor/
 
 # --frozen fails the build if uv.lock is out of sync with pyproject.toml,
 # guaranteeing the image is built against pinned, reproducible versions.

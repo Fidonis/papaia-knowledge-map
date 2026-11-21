@@ -249,7 +249,7 @@ def test_admin_simulate_validates_roles_and_k(app_client):  # noqa: F811
 
 
 async def test_mcp_tools_answer_bad_input_with_a_tool_error(make_map, monkeypatch):
-    settings = Settings(oidc_issuer_url="https://kc.test", oidc_audiences=("km",))
+    settings = Settings(oidc_issuer_url="https://kc.test/realms/test", oidc_audience="mcp-knowledge-map")
     mcp = create_mcp(create_service(settings, make_map([WIKI])))
     monkeypatch.setattr(tools_module, "_viewer", lambda: as_roles("staff"))
     async with Client(mcp) as client:
