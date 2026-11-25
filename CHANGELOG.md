@@ -56,6 +56,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `python-jose` (with `ecdsa`, `rsa`, `pyasn1`, `six`).
 
+### Security
+
+- The image takes the Debian 13 security fixes for CVE-2026-124851
+  (`libzstd1` 1.5.7+dfsg-1+deb13u1) and CVE-2026-85091 (`zlib1g`
+  1:1.3.dfsg+really1.3.1-1+deb13u1). Both build stages start from
+  `python:3.12-slim` pinned by digest; the runtime stage upgrades only these
+  two packages to the exact fixed versions.
+- CI builds the image on every pull request, checks the fixed package
+  versions (`docker/check-image-packages.sh`) and fails on any HIGH or
+  CRITICAL Debian finding that has a fixed version.
+
 ## [0.2.0] - 2026-11-16
 
 First published release; 0.1.0 was never released on its own, so this

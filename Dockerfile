@@ -1,7 +1,11 @@
 # syntax=docker/dockerfile:1
 
+# Both stages start from one base, pinned by tag and by the digest of the
+# multi-platform index read from the registry (Debian 13.8, Python 3.12.16;
+# amd64 and arm64). A new digest is taken by a reviewed change only.
+
 # ---- builder: resolve and install dependencies into an isolated venv ----
-FROM python:3.12-slim AS builder
+FROM python:3.12-slim@sha256:191083cdf6c7bda8c76158983163ead5d5cf7b77cf3033e805bb0f5296f51b4b AS builder
 
 # Pinned uv release so dependency resolution is reproducible across rebuilds.
 COPY --from=ghcr.io/astral-sh/uv:0.9.24 /uv /usr/local/bin/uv
@@ -26,7 +30,20 @@ COPY vendor/ /vendor/
 RUN uv sync --frozen --no-dev
 
 # ---- runtime: minimal image with just the venv and the application code ----
-FROM python:3.12-slim AS runtime
+FROM python:3.12-slim@sha256:191083cdf6c7bda8c76158983163ead5d5cf7b77cf3033e805bb0f5296f51b4b AS runtime
+
+# Debian security fixes the pinned base does not carry yet, taken as the exact
+# fixed versions from the Debian archive (signature checks stay on; no other
+# package is added or upgraded):
+#   CVE-2026-124851 (HIGH) libzstd1 1.5.7+dfsg-1+deb13u1
+#   CVE-2026-85091  (HIGH) zlib1g   1:1.3.dfsg+really1.3.1-1+deb13u1
+# docker/check-image-packages.sh asserts these versions in the built image.
+# Drop a line once the pinned base carries its fix.
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends --only-upgrade \
+        libzstd1=1.5.7+dfsg-1+deb13u1 \
+        zlib1g=1:1.3.dfsg+really1.3.1-1+deb13u1 \
+    && rm -rf /var/lib/apt/lists/*
 
 # PATH puts the venv first; the two PYTHON* vars keep the container quiet and
 # stateless (no .pyc files, unbuffered stdout for predictable log capture).

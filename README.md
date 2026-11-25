@@ -435,3 +435,13 @@ uv run pytest
 
 Tests are hermetic: they use the lexical embedder and a temp-dir map, no
 network, no model.
+
+The image's base is pinned by tag and digest. Debian security fixes the
+pinned base does not carry yet are taken in the runtime stage as exact
+versions, each with its CVE id. After a build, check those versions in the
+image:
+
+```sh
+docker build -t papaia-knowledge-map:dev .
+docker/check-image-packages.sh papaia-knowledge-map:dev
+```
