@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Breaking:** tokens are checked by the shared check chain of the platform
-  kit (`papaia-kit` 0.1.1, vendored). A token must carry exactly the audience
+  kit (`papaia-kit` 0.1.0, vendored). A token must carry exactly the audience
   `OIDC_AUDIENCE`, come from a client released in the allow list file
   (`AUTHZ_ALLOWLIST_FILE`) and belong to a person; service account tokens are
   refused. The `scope` claim, `realm_access` and `resource_access` are never
@@ -32,6 +32,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   operation names; undeclared names are dropped and logged. While the
   catalog file exists, rendered manifests of kind `mcp` are ignored.
 - The admin map view reports the catalog reader's state under `catalog`.
+- The vendored `papaia-kit` is the final 0.1.0, the kit's first release
+  (commit `849e344`, wheel SHA-256 `7ecccf90...b1211e`), copied unchanged
+  from its release build. The kit's `LICENSE` (MIT) lies next to the wheel;
+  the kit now brings `jinja2` and `markupsafe`. Token checks are unchanged.
 
 ### Migration
 
