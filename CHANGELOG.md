@@ -66,6 +66,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CI builds the image on every pull request, checks the fixed package
   versions (`docker/check-image-packages.sh`) and fails on any HIGH or
   CRITICAL Debian finding that has a fixed version.
+- The image leaves out two test vectors of the vendored kit
+  (`papaia_kit/_data/vectors/audit.v1.json` and `correlation-id.json`).
+  They hold token-shaped example values that a receiver must refuse; no
+  runtime code reads them. The builder stage removes exactly these two files
+  and fails when either is missing; the vendored wheel is unchanged (its
+  dist-info `RECORD` still lists them). `docker/check-image-packages.sh`
+  asserts that both are absent and the kit is present.
+- The image scan in CI sets `scanners: vuln,secret` explicitly and fails on
+  any secret found in the image as well as on fixable HIGH or CRITICAL
+  Debian findings.
+- The CI workflow also runs on pushes to `releases/**`, so every milestone
+  head gets the full CI.
 
 ## [0.2.0] - 2026-11-16
 

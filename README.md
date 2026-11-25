@@ -438,8 +438,11 @@ network, no model.
 
 The image's base is pinned by tag and digest. Debian security fixes the
 pinned base does not carry yet are taken in the runtime stage as exact
-versions, each with its CVE id. After a build, check those versions in the
-image:
+versions, each with its CVE id. The builder stage leaves out the kit's two
+token-shaped test vectors (`audit.v1.json`, `correlation-id.json`), so the
+secret scan of the image stays on without an exception. After a build, check
+the package versions, the absence of those two files and the presence of the
+kit in the image:
 
 ```sh
 docker build -t papaia-knowledge-map:dev .

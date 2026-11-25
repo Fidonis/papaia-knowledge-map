@@ -3,7 +3,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, "releases/**"]
   pull_request:
 
 jobs:
@@ -37,9 +37,10 @@ jobs:
 
   image-scan:
     # Builds the server image for the runner's platform, asserts the fixed
-    # Debian package versions and fails on any HIGH or CRITICAL Debian finding
-    # that has a fixed version. The release workflow builds the same
-    # Dockerfile for linux/amd64 and linux/arm64.
+    # Debian package versions and the absence of the kit's token-shaped test
+    # vectors, and fails on any HIGH or CRITICAL Debian finding that has a
+    # fixed version and on any secret found in the image. The release
+    # workflow builds the same Dockerfile for linux/amd64 and linux/arm64.
     runs-on: [self-hosted, org-ci]
     permissions:
       contents: read
@@ -49,9 +50,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build image
         run: docker build --pull --tag "${IMAGE}" .
-      - name: Fixed Debian package versions
+      - name: Fixed Debian package versions and kit test vectors left out
         run: docker/check-image-packages.sh "${IMAGE}"
-      - name: Scan for fixable HIGH and CRITICAL Debian findings
+      - name: Fail on fixable HIGH and CRITICAL Debian findings and on secrets
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         env:
           # The second repository is the fallback when the mirror times out.
@@ -59,6 +60,9 @@ jobs:
         with:
           image-ref: ${{ env.IMAGE }}
           format: table
+          # Set explicitly so a change of the action's default cannot turn
+          # the secret scan of the image off.
+          scanners: vuln,secret
           vuln-type: os
           severity: HIGH,CRITICAL
           ignore-unfixed: true

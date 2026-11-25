@@ -29,6 +29,22 @@ COPY vendor/ /vendor/
 # guaranteeing the image is built against pinned, reproducible versions.
 RUN uv sync --frozen --no-dev
 
+# Two test vectors of the vendored kit carry token-shaped example values
+# (inputs a receiver must refuse or replace; placeholder bodies, no
+# credentials) that the secret scan of the image reports. Neither the server
+# nor the kit reads them at runtime, so exactly these two files are removed
+# from the installed package; every other file of the kit stays and the wheel
+# itself is unchanged (its dist-info RECORD still lists them; nothing in the
+# image verifies it). A missing file fails the build, so a kit update that
+# moves or renames them is noticed in review.
+RUN set -eu; \
+    site=$(/opt/venv/bin/python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])'); \
+    vectors="$site/papaia_kit/_data/vectors"; \
+    for name in audit.v1.json correlation-id.json; do \
+        test -f "$vectors/$name" || { echo "missing kit test vector: $vectors/$name" >&2; exit 1; }; \
+        rm "$vectors/$name"; \
+    done
+
 # ---- runtime: minimal image with just the venv and the application code ----
 FROM python:3.12-slim@sha256:191083cdf6c7bda8c76158983163ead5d5cf7b77cf3033e805bb0f5296f51b4b AS runtime
 
