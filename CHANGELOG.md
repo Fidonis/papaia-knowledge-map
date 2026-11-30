@@ -32,10 +32,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   operation names; undeclared names are dropped and logged. While the
   catalog file exists, rendered manifests of kind `mcp` are ignored.
 - The admin map view reports the catalog reader's state under `catalog`.
-- The vendored `papaia-kit` is the final 0.1.0, the kit's first release
-  (commit `849e344`, wheel SHA-256 `7ecccf90...b1211e`), copied unchanged
-  from its release build. The kit's `LICENSE` (MIT) lies next to the wheel;
-  the kit now brings `jinja2` and `markupsafe`. Token checks are unchanged.
+- The vendored `papaia-kit` is the kit release v0.1.0, the kit's first
+  release (commit `b0d9d81`, wheel SHA-256 `e95ed57a...89a7e2`), copied
+  unchanged from the GitHub release and checked against its `SHA256SUMS`.
+  The kit's `LICENSE` (MIT) lies next to the wheel; the kit brings
+  `jinja2` and `markupsafe`.
 
 ### Migration
 
