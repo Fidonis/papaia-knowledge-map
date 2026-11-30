@@ -841,7 +841,7 @@ dependencies = [
     { name = "referencing" },
 ]
 wheels = [
-    { filename = "papaia_kit-0.1.0-py3-none-any.whl", hash = "sha256:7ecccf90d47cce795a5b07712f9f4806839dcd0211aba71bf2f16eb6e7b1211e" },
+    { filename = "papaia_kit-0.1.0-py3-none-any.whl", hash = "sha256:e95ed57af96e1514b4cc3e5f773aa5b0ffb00478c741c2237833a1b55689a7e2" },
 ]
 
 [package.metadata]
@@ -856,7 +856,7 @@ requires-dist = [
 
 [[package]]
 name = "papaia-knowledge-map"
-version = "0.2.0"
+version = "0.3.0"
 source = { virtual = "." }
 dependencies = [
     { name = "fastmcp" },

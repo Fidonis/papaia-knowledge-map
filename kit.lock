@@ -3,16 +3,18 @@
 # The kit has no public package index yet. Its release wheel is kept under
 # vendor/papaia-kit/<version>/ next to the kit's LICENSE (MIT) and bound as a
 # path source in src/pyproject.toml; src/uv.lock carries the same SHA-256.
-# The wheel is copied unchanged from the kit's release build of the commit
-# below (SHA256SUMS of that build); it is never rebuilt here.
+# The wheel is copied unchanged from the kit's GitHub release v<version>
+# (SHA256SUMS and kit.lock of that release); it is never rebuilt here.
 # Check with:
 #   shasum -a 256 vendor/papaia-kit/0.1.0/papaia_kit-0.1.0-py3-none-any.whl
 
 version = "0.1.0"
-commit = "849e344064472d94a5c934170f58162ef296c94c"
-source_date_epoch = 1795592298
+# Release build the wheel comes from: commit and SOURCE_DATE_EPOCH of the tag
+# v0.1.0.
+commit = "b0d9d819b7eef89ad3efd3c9916d604c776663dc"
+source_date_epoch = 1795884962
 
 [[files]]
 name = "papaia_kit-0.1.0-py3-none-any.whl"
 path = "vendor/papaia-kit/0.1.0/papaia_kit-0.1.0-py3-none-any.whl"
-sha256 = "7ecccf90d47cce795a5b07712f9f4806839dcd0211aba71bf2f16eb6e7b1211e"
+sha256 = "e95ed57af96e1514b4cc3e5f773aa5b0ffb00478c741c2237833a1b55689a7e2"

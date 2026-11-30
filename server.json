@@ -3,7 +3,7 @@
   "name": "de.fidonis/papaia-knowledge-map",
   "title": "Knowledge Map",
   "description": "Knowledge-source directory for company assistants: routes information needs to the right system, role-trimmed and honest about gaps.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "websiteUrl": "https://fidonis.de",
   "repository": {
     "url": "https://github.com/Fidonis/papaia-knowledge-map",
@@ -12,7 +12,7 @@
   "packages": [
     {
       "registryType": "oci",
-      "identifier": "ghcr.io/fidonis/papaia-knowledge-map:0.2.0",
+      "identifier": "ghcr.io/fidonis/papaia-knowledge-map:0.3.0",
       "transport": {
         "type": "streamable-http",
         "url": "http://localhost:8200/mcp"
