@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-30
+
+Tokens are checked by the shared check chain of the platform kit, and
+connected MCP servers are inventoried from the platform catalog. Both changes
+are breaking; the steps under Migration carry a 0.2.0 deployment over.
+
 ### Changed
 
 - **Breaking:** tokens are checked by the shared check chain of the platform
@@ -14,7 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `OIDC_AUDIENCE`, come from a client released in the allow list file
   (`AUTHZ_ALLOWLIST_FILE`) and belong to a person; service account tokens are
   refused. The `scope` claim, `realm_access` and `resource_access` are never
-  read; roles come from the flat `roles` claim.
+  read; roles come from the flat `roles` claim (#10).
 - **Breaking:** `OIDC_AUDIENCE` takes one audience. `OIDC_ALLOWED_AZP` and
   `OIDC_ROLES_CLAIM` are no longer read; the server refuses to start when
   they are set, so no deployment runs with weaker checks than it expects.
@@ -30,8 +36,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `mcp.<catalog id>` without a change to the map or the settings.
   `access[].key_tools` of a path into a catalog entry are that entry's
   operation names; undeclared names are dropped and logged. While the
-  catalog file exists, rendered manifests of kind `mcp` are ignored.
+  catalog file exists, rendered manifests of kind `mcp` are ignored (#11).
 - The admin map view reports the catalog reader's state under `catalog`.
+- CI checks the catalog reader against the shared reader vectors of the
+  pinned kit (`papaia-kit conformance catalog-consumer`).
 - The vendored `papaia-kit` is the kit release v0.1.0, the kit's first
   release (commit `b0d9d81`, wheel SHA-256 `e95ed57a...89a7e2`), copied
   unchanged from the GitHub release and checked against its `SHA256SUMS`.
@@ -163,5 +171,6 @@ entry also lists the initial server.
   placeholder (`CHANGE_ME`, `GENERATE_…`, …) disables the admin API with a
   log line instead of guarding it.
 
-[Unreleased]: https://github.com/Fidonis/papaia-knowledge-map/compare/v0.2.0...main
+[Unreleased]: https://github.com/Fidonis/papaia-knowledge-map/compare/v0.3.0...main
+[0.3.0]: https://github.com/Fidonis/papaia-knowledge-map/releases/tag/v0.3.0
 [0.2.0]: https://github.com/Fidonis/papaia-knowledge-map/releases/tag/v0.2.0
