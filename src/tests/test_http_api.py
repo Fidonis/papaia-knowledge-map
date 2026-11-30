@@ -10,10 +10,10 @@ import pytest
 import yaml
 from starlette.testclient import TestClient
 
-from auth.models import Caller
-from auth.oidc import InvalidTokenError, OIDCValidator
+from auth.authz import JwksFetcher
 from config import Settings
-from mcp_app.server import create_app
+from mcp_app.server import build_authz, create_app
+from tests.fakes import AUDIENCE, CHAT, ISSUER, FakeIssuer
 from tests.test_service import ARCHIVE, CALENDAR, ERP, OFFER_AGENT, WIKI
 
 ADMIN = "k7Qp2vXw9rLs4TzN8mHc3bJd"
@@ -40,14 +40,15 @@ def app_client(tmp_path, monkeypatch):
         encoding="utf-8",
     )
 
-    async def fake_validate(self, token: str) -> Caller:
-        if token == "user-token":
-            return Caller(sub="u1", roles=frozenset({"staff"}))
-        if token == "finance-token":
-            return Caller(sub="u2", roles=frozenset({"finance"}))
-        raise InvalidTokenError("bad token")
-
-    monkeypatch.setattr(OIDCValidator, "validate", fake_validate)
+    # Real check chain against a local issuer: person tokens of a released
+    # client, signed with a key generated for this test.
+    issuer = FakeIssuer()
+    allowlist = tmp_path / "azp-allowlist.json"
+    allowlist.write_text(
+        json.dumps({"version": 1, "audiences": {AUDIENCE: {CHAT: ["read"]}}}), encoding="utf-8"
+    )
+    monkeypatch.setitem(_TOKENS, "user-token", issuer.token(sub="u1", roles=["staff"]))
+    monkeypatch.setitem(_TOKENS, "finance-token", issuer.token(sub="u2", roles=["finance"]))
 
     def make(**overrides) -> TestClient:
         params = {
@@ -61,15 +62,25 @@ def app_client(tmp_path, monkeypatch):
             **overrides,
         }
         settings = replace(
-            Settings(oidc_issuer_url="https://kc.test", oidc_audiences=("km",)), **params
+            Settings(
+                oidc_issuer_url=ISSUER,
+                oidc_audience=AUDIENCE,
+                authz_allowlist_file=str(allowlist),
+            ),
+            **params,
         )
-        return TestClient(create_app(settings))
+        authz = build_authz(settings, jwks=JwksFetcher(ISSUER, transport=issuer.transport()))
+        return TestClient(create_app(settings, authz=authz))
 
     return make, tmp_path
 
 
+# Token names used by the tests -> tokens minted by the fixture's issuer.
+_TOKENS: dict[str, str] = {}
+
+
 def bearer(token: str) -> dict:
-    return {"Authorization": f"Bearer {token}"}
+    return {"Authorization": f"Bearer {_TOKENS.get(token, token)}"}
 
 
 def test_rest_requires_an_oidc_bearer(app_client):

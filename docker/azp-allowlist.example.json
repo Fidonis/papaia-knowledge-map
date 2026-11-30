@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "audiences": {
+    "mcp-knowledge-map": {
+      "papaia-studio-gateway": ["read"],
+      "assist-gate": ["read"],
+      "flow-engine": ["read"]
+    }
+  }
+}

@@ -13,7 +13,7 @@ from tests.test_service import WIKI
 
 
 async def test_surface_lists_tools_resource_and_prompt(make_map):
-    settings = replace(Settings(oidc_issuer_url="https://kc.test", oidc_audiences=("km",)))
+    settings = replace(Settings(oidc_issuer_url="https://kc.test/realms/test", oidc_audience="mcp-knowledge-map"))
     mcp = create_mcp(create_service(settings, make_map([WIKI])))
     async with Client(mcp) as client:
         tools = {t.name: t for t in await client.list_tools()}

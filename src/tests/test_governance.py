@@ -179,7 +179,7 @@ def test_admin_map_view_strips_governance(tmp_path):
             yaml.safe_dump(entry, allow_unicode=True), encoding="utf-8"
         )
     settings = replace(
-        Settings(oidc_issuer_url="https://kc.test", oidc_audiences=("km",)),
+        Settings(oidc_issuer_url="https://kc.test/realms/test", oidc_audience="mcp-knowledge-map"),
         map_dir=str(map_dir),
         admin_token=ADMIN,
     )
@@ -315,6 +315,6 @@ async def test_every_suggestion_kind_needs_three_role_profiles(make_map, tmp_pat
 
 
 def test_default_thresholds_are_five_occurrences_and_three_profiles():
-    settings = Settings(oidc_issuer_url="https://kc.test", oidc_audiences=("km",))
+    settings = Settings(oidc_issuer_url="https://kc.test/realms/test", oidc_audience="mcp-knowledge-map")
     assert settings.refine_min_occurrences == 5
     assert settings.refine_min_profiles == 3

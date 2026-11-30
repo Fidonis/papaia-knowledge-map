@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 
 from fastmcp import FastMCP
+from papaia_kit.catalog import ServicesReader
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from auth.oidc import OIDCValidator
+from auth.authz import AllowListSource, JwksFetcher, ServerAuthz, log_audit_row
 from config import Settings
 from mapstore.loader import MapStore
 from routing.embedder import build_embedder
@@ -18,7 +20,7 @@ from service import MapService
 from telemetry import Telemetry
 
 from .http_api import admin_routes, rest_routes
-from .middleware import OIDCAuthMiddleware
+from .middleware import AuthzMiddleware
 from .tools import register_tools
 
 logger = logging.getLogger(__name__)
@@ -68,16 +70,30 @@ async def _health(_request: Request) -> JSONResponse:
     return JSONResponse({"status": "ok"})
 
 
-def create_app(settings: Settings) -> Starlette:
-    """Build the ASGI app: MCP routes + auth middleware + /health."""
-    validator = OIDCValidator(
-        issuer_url=settings.oidc_issuer_url,
-        audience=settings.oidc_audiences,
-        allowed_azp=settings.oidc_allowed_azp,
-        jwks_cache_ttl=settings.oidc_jwks_cache_ttl,
-        roles_claim=settings.oidc_roles_claim,
+def build_authz(settings: Settings, *, jwks: Callable[[], object] | None = None) -> ServerAuthz:
+    """The check chain of this server; raises ValueError on invalid settings.
+
+    `jwks` replaces the key fetch through OIDC discovery of the issuer."""
+    return ServerAuthz(
+        audience=settings.oidc_audience,
+        issuer=settings.oidc_issuer_url,
+        trust=settings.authz_trust,
+        upstream_origins=settings.authz_upstream_origins,
+        allowlist=AllowListSource(settings.authz_allowlist_file),
+        jwks=jwks or JwksFetcher(settings.oidc_issuer_url),
+        audit=log_audit_row,
+        jwks_max_age_seconds=settings.oidc_jwks_cache_ttl,
     )
-    store = MapStore(settings.map_dir)
+
+
+def create_app(settings: Settings, *, authz: ServerAuthz | None = None) -> Starlette:
+    """Build the ASGI app: MCP routes + check chain middleware + /health."""
+    authz = authz or build_authz(settings)
+    store = MapStore(
+        settings.map_dir,
+        catalog=ServicesReader(settings.catalog_file),
+        self_audience=settings.oidc_audience,
+    )
     service = create_service(settings, store)
     mcp = create_mcp(service)
 
@@ -85,5 +101,5 @@ def create_app(settings: Settings) -> Starlette:
     app.add_route("/health", _health, methods=["GET"])
     for route in [*rest_routes(service), *admin_routes(service)]:
         app.router.routes.append(route)
-    app.add_middleware(OIDCAuthMiddleware, validator=validator)
+    app.add_middleware(AuthzMiddleware, authz=authz)
     return app

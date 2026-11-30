@@ -42,7 +42,8 @@ draft) with 400; REST bodies over 16 KB get 413.
 ## Design rules
 
 - **Deterministic access control before the model.** Incoming bearer tokens
-  are validated against the OIDC issuer (JWKS, audience, expiry); map entries
+  pass the shared [check chain](#check-chain) (issuer, single audience,
+  released client, persons only); map entries
   are trimmed to the caller's realm roles before any ranking or serialisation.
   The language model consumes a pre-trimmed map — it is never the policy
   enforcer. By default a denied entry is invisible (its existence can itself
@@ -79,7 +80,7 @@ Every entry has a `kind`:
 |---|---|---|
 | `source` (default) | A knowledge source — where information lives | `find_knowledge_source` |
 | `reference` | A place where information lives that no tool reaches (a file share without a connector, a paper archive). Results tell the caller to name the location and call nothing. | `find_knowledge_source` |
-| `mcp` | A connected MCP server, inventoried from the chat client's configuration. With `undeclared: true` (no source describes it) it is routed as an *unverified* last hint, or only named in `no_match_unmapped` abstentions (`KM_ROUTE_UNDECLARED=false`). | see left |
+| `mcp` | A connected MCP server, inventoried from the [platform catalog](#connected-servers-from-the-platform-catalog). With `undeclared: true` (no source describes it) it is routed as an *unverified* last hint, or only named in `no_match_unmapped` abstentions (`KM_ROUTE_UNDECLARED=false`). | see left |
 | `agent` | A delegation target bundling access paths and instructions, in the chat client or over Agent2Agent | `find_agent` |
 
 A source can be reachable over **several access paths** — the wiki live over
@@ -139,6 +140,40 @@ carry the v0.1 fields `mcp_server` and `key_tools`; both are derived from the
 paths the caller may use, so a path's own `required_roles` hide its server
 and tools there as well.
 
+### Connected servers from the platform catalog
+
+Inside the platform the core renders the catalog `platform/services.json`
+(format `papaia.platform-services/1`) and mounts it read-only. The server
+reads it from `KM_CATALOG_FILE` with the platform kit's catalog reader:
+schema check with unknown fields rejected, per-entry `content_hash`, the last
+valid version kept when the file is broken, a changed file picked up within
+30 seconds. Every entry with `kind: mcp` becomes one entry of kind `mcp` with
+the id `mcp.<catalog id>`:
+
+- **A new catalog entry appears in the map without any change** to the map or
+  the settings; a removed one leaves it.
+- **Ids are shared.** A source whose `id` equals the catalog entry's `id`, or
+  that names that `id` as the `target` of an `mcp` or `rag` access path,
+  describes the server; every other server is `undeclared`.
+- **`access[].key_tools` are operation names of the catalog entry.** A name the
+  entry does not declare is dropped from the answer and logged: a tool without
+  a description has an unknown effect and the highest data class, so the map
+  never recommends it. The inventory entry itself recommends only operations
+  with effect `read`.
+- `describe_source` shows each operation with `effect` and `data_class_max`
+  exactly as the catalog declares them, and the entry's provenance (`id`,
+  `provider`, `version`, `content_hash`). Internal addresses, audiences,
+  approved clients and schemas never reach a caller.
+- An inventoried server inherits the roles of the sources that reach it, so a
+  server behind a hidden source stays hidden too.
+- The catalog is the only inventory: while the file exists, rendered
+  manifests of kind `mcp` are ignored. Without the file (stand-alone
+  operation without the platform) the rendered map is served as it is.
+- The catalog's entry of this server (audience `OIDC_AUDIENCE`) is not listed.
+
+The admin map view (`/admin/api/map`) reports the reader's state under
+`catalog` (`ok`, `absent`, `error` naming place and rule only, `digest`).
+
 ## Handling labels
 
 A manifest may carry a **handling label** — the effective classification and
@@ -195,12 +230,11 @@ Any MCP client or server — a team assistant, a bot, a workflow engine — can
 use the map **with the identity of its user**, never with a service account:
 the map must not become a way around role trimming.
 
-1. **Identity.** Either exchange the user's token for one with this server's
-   audience (OAuth 2.0 Token Exchange, RFC 8693 — in Keycloak: enable token
-   exchange on the calling client and grant it the `mcp-knowledge-map`
-   audience), or list the calling resource server's audience in
-   `OIDC_AUDIENCE` (comma-separated) so its users' tokens are accepted here.
-   `OIDC_ALLOWED_AZP` restricts tokens to named clients.
+1. **Identity.** Exchange the user's token for one with this server's
+   audience (OAuth 2.0 Token Exchange, RFC 8693). The token must carry
+   exactly the audience `mcp-knowledge-map`, and the calling client (`azp`)
+   must be released for it in the allow list (see [Check chain](#check-chain)).
+   Tokens of service accounts are refused.
 2. **Surface.** MCP at `MCP_PATH`, or REST with the same bearer:
 
    | Method | Path | Body |
@@ -220,16 +254,66 @@ A server built on FastMCP can mount the map as a proxied sub-server and
 forward the user's bearer per request; the map then appears inside the
 assistant's own tool list.
 
+## Check chain
+
+Every request on the MCP path and under `/api/v1/` passes the check chain
+that all servers of the platform share, in this order:
+
+1. Signature (RS256 or ES256) against the issuer's keys, exact `iss`, access
+   token type (`typ: Bearer`), `exp`/`iat`/`nbf` with 30 s tolerance.
+2. `aud` is exactly `OIDC_AUDIENCE`. A token with several audiences passes
+   only with `AUTHZ_TRUST=platform` and only from the chat client.
+3. `azp` is released for this audience in the allow list.
+4. The token belongs to a person (it carries a session id `sid`). Service
+   accounts are refused with 403, also when the allow list names their client.
+5. The effect `read` is released for that `azp`.
+
+The `scope` claim is never read. Roles come from the flat `roles` claim only;
+`realm_access` and `resource_access` are ignored.
+
+The allow list is a JSON file, generated from the released pairings and
+mounted read-only:
+
+```json
+{
+  "version": 1,
+  "audiences": {
+    "mcp-knowledge-map": {
+      "papaia-studio-gateway": ["read"],
+      "assist-gate": ["read"],
+      "flow-engine": ["read"]
+    }
+  }
+}
+```
+
+A changed file is read again without a restart. Mount the directory that
+holds the file, not the file itself (the compose example does): a generator
+that replaces the file (write and rename) is then seen inside the container,
+while a single-file mount would keep the old list until a restart. A missing,
+empty or invalid file refuses every token. Refusals answer with `application/problem+json`
+(`PK-AUTH-001` with 401, `PK-ACCESS-001` with 403) and never tell the reason;
+the reason is in the server log. Each refusal writes one `papaia.audit/1` row
+(`result: denied`, with `sub`, `azp`, `aud` and the correlation id, never any
+part of the token) as a JSON line to the logger `papaia_knowledge_map.audit`.
+That logger has its own level and handler: the rows go to standard error as
+plain JSON lines regardless of `LOG_LEVEL` and are not passed to the root
+logger.
+
+The admin API is not part of the chain; it stays behind `KM_ADMIN_TOKEN`.
+
 ## Configuration
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `OIDC_ISSUER_URL` | — (required) | Issuer / realm URL |
-| `OIDC_AUDIENCE` | — (required) | Accepted `aud` value(s), comma-separated |
-| `OIDC_ALLOWED_AZP` | — | Accept only tokens issued to these clients (comma-separated) |
-| `OIDC_JWKS_CACHE_TTL` | `3600` | JWKS cache, seconds |
-| `OIDC_ROLES_CLAIM` | `roles` | Flat claim carrying realm roles (`realm_access.roles` fallback) |
+| `OIDC_ISSUER_URL` | — (required) | Exact issuer of the tokens (`iss`), https |
+| `OIDC_AUDIENCE` | — (required) | The one audience of this server, `mcp-knowledge-map` |
+| `OIDC_JWKS_CACHE_TTL` | `300` | Seconds after which the issuer's keys are fetched again (30–3600) |
+| `AUTHZ_ALLOWLIST_FILE` | `/run/papaia/security/azp-allowlist.json` | Allow list of calling clients; mount its directory read-only |
+| `AUTHZ_TRUST` | `addon` | `platform` admits a token with several audiences from the chat client |
+| `AUTHZ_UPSTREAM_ORIGINS` | — | JSON object: chain holder → its one allowed origin |
 | `KM_MAP_DIR` | `/map` | Rendered map directory (read-only) |
+| `KM_CATALOG_FILE` | `/run/papaia/platform/services.json` | Platform catalog (read-only), absolute path; absent → stand-alone operation |
 | `KM_EMBEDDING_API_URL` | — | OpenAI-compatible base URL (`…/v1`); unset → lexical fallback |
 | `KM_EMBEDDING_API_KEY` | — | Key for that endpoint |
 | `KM_EMBEDDING_MODEL` | `nomic-embed-text` | Embedding model name |
@@ -246,7 +330,7 @@ assistant's own tool list.
 | `KM_ADMIN_TOKEN` | — | Bearer for the admin API, at least 24 random characters (e.g. `openssl rand -hex 32`); unset, shorter or placeholder-like (`CHANGE_ME`, `GENERATE_…`) → admin API absent, with a log line |
 | `KM_GOLDSET_PATH` | — | Gold set used by the admin API (evaluation, counter-checks) |
 | `MCP_HOST` / `MCP_PORT` / `MCP_PATH` | `0.0.0.0` / `8200` / `/mcp` | Transport (streamable-http) |
-| `LOG_LEVEL` | `INFO` | Logging |
+| `LOG_LEVEL` | `INFO` | Logging verbosity; audit rows of refusals are written at every level |
 
 ## Admin API
 
@@ -351,3 +435,16 @@ uv run pytest
 
 Tests are hermetic: they use the lexical embedder and a temp-dir map, no
 network, no model.
+
+The image's base is pinned by tag and digest. Debian security fixes the
+pinned base does not carry yet are taken in the runtime stage as exact
+versions, each with its CVE id. The builder stage leaves out the kit's two
+token-shaped test vectors (`audit.v1.json`, `correlation-id.json`), so the
+secret scan of the image stays on without an exception. After a build, check
+the package versions, the absence of those two files and the presence of the
+kit in the image:
+
+```sh
+docker build -t papaia-knowledge-map:dev .
+docker/check-image-packages.sh papaia-knowledge-map:dev
+```

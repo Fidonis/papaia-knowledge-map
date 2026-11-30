@@ -7,6 +7,87 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-30
+
+Tokens are checked by the shared check chain of the platform kit, and
+connected MCP servers are inventoried from the platform catalog. Both changes
+are breaking; the steps under Migration carry a 0.2.0 deployment over.
+
+### Changed
+
+- **Breaking:** tokens are checked by the shared check chain of the platform
+  kit (`papaia-kit` 0.1.0, vendored). A token must carry exactly the audience
+  `OIDC_AUDIENCE`, come from a client released in the allow list file
+  (`AUTHZ_ALLOWLIST_FILE`) and belong to a person; service account tokens are
+  refused. The `scope` claim, `realm_access` and `resource_access` are never
+  read; roles come from the flat `roles` claim (#10).
+- **Breaking:** `OIDC_AUDIENCE` takes one audience. `OIDC_ALLOWED_AZP` and
+  `OIDC_ROLES_CLAIM` are no longer read; the server refuses to start when
+  they are set, so no deployment runs with weaker checks than it expects.
+  `OIDC_ISSUER_URL` must be the exact https issuer. `OIDC_JWKS_CACHE_TTL`
+  now ranges from 30 to 3600 (default 300).
+- Refusals answer with `application/problem+json` (`PK-AUTH-001`,
+  `PK-ACCESS-001`) and write one `papaia.audit/1` row to the logger
+  `papaia_knowledge_map.audit`. The rows go to standard error as plain JSON
+  lines regardless of `LOG_LEVEL`.
+- **Breaking:** connected MCP servers are inventoried from the platform
+  catalog (`KM_CATALOG_FILE`, default `/run/papaia/platform/services.json`),
+  read with the kit's catalog reader. A new catalog entry appears as
+  `mcp.<catalog id>` without a change to the map or the settings.
+  `access[].key_tools` of a path into a catalog entry are that entry's
+  operation names; undeclared names are dropped and logged. While the
+  catalog file exists, rendered manifests of kind `mcp` are ignored (#11).
+- The admin map view reports the catalog reader's state under `catalog`.
+- CI checks the catalog reader against the shared reader vectors of the
+  pinned kit (`papaia-kit conformance catalog-consumer`).
+- The vendored `papaia-kit` is the kit release v0.1.0, the kit's first
+  release (commit `b0d9d81`, wheel SHA-256 `e95ed57a...89a7e2`), copied
+  unchanged from the GitHub release and checked against its `SHA256SUMS`.
+  The kit's `LICENSE` (MIT) lies next to the wheel; the kit brings
+  `jinja2` and `markupsafe`.
+
+### Migration
+
+1. Mount the directory holding the allow list (`azp-allowlist.json`)
+   read-only and point `AUTHZ_ALLOWLIST_FILE` at the file in it (the compose
+   example takes the host directory from `AUTHZ_SECURITY_HOST_DIR`). Without
+   a valid file every token is refused.
+2. Remove `OIDC_ALLOWED_AZP` and `OIDC_ROLES_CLAIM`; set `OIDC_AUDIENCE` to
+   `mcp-knowledge-map` only.
+3. Callers that forwarded tokens of another audience exchange them for this
+   audience instead.
+4. Mount the platform directory holding `services.json` read-only (the
+   compose example takes it from `PAPAIA_PLATFORM_HOST_DIR`). Point access
+   paths at catalog ids (`target: paperless.documents`) instead of chat client
+   server names, and name only operations the entry declares in `key_tools`.
+
+### Removed
+
+- `python-jose` (with `ecdsa`, `rsa`, `pyasn1`, `six`).
+
+### Security
+
+- The image takes the Debian 13 security fixes for CVE-2026-124851
+  (`libzstd1` 1.5.7+dfsg-1+deb13u1) and CVE-2026-85091 (`zlib1g`
+  1:1.3.dfsg+really1.3.1-1+deb13u1). Both build stages start from
+  `python:3.12-slim` pinned by digest; the runtime stage upgrades only these
+  two packages to the exact fixed versions.
+- CI builds the image on every pull request, checks the fixed package
+  versions (`docker/check-image-packages.sh`) and fails on any HIGH or
+  CRITICAL Debian finding that has a fixed version.
+- The image leaves out two test vectors of the vendored kit
+  (`papaia_kit/_data/vectors/audit.v1.json` and `correlation-id.json`).
+  They hold token-shaped example values that a receiver must refuse; no
+  runtime code reads them. The builder stage removes exactly these two files
+  and fails when either is missing; the vendored wheel is unchanged (its
+  dist-info `RECORD` still lists them). `docker/check-image-packages.sh`
+  asserts that both are absent and the kit is present.
+- The image scan in CI sets `scanners: vuln,secret` explicitly and fails on
+  any secret found in the image as well as on fixable HIGH or CRITICAL
+  Debian findings.
+- The CI workflow also runs on pushes to `releases/**`, so every milestone
+  head gets the full CI.
+
 ## [0.2.0] - 2026-11-16
 
 First published release; 0.1.0 was never released on its own, so this
@@ -90,5 +171,6 @@ entry also lists the initial server.
   placeholder (`CHANGE_ME`, `GENERATE_…`, …) disables the admin API with a
   log line instead of guarding it.
 
-[Unreleased]: https://github.com/Fidonis/papaia-knowledge-map/compare/v0.2.0...main
+[Unreleased]: https://github.com/Fidonis/papaia-knowledge-map/compare/v0.3.0...main
+[0.3.0]: https://github.com/Fidonis/papaia-knowledge-map/releases/tag/v0.3.0
 [0.2.0]: https://github.com/Fidonis/papaia-knowledge-map/releases/tag/v0.2.0

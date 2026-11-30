@@ -87,7 +87,7 @@ OFFER_AGENT = {
 
 def _settings(**kw) -> Settings:
     return replace(
-        Settings(oidc_issuer_url="https://kc.test", oidc_audiences=("km",)),
+        Settings(oidc_issuer_url="https://kc.test/realms/test", oidc_audience="mcp-knowledge-map"),
         abstention_threshold=0.2,
         lexical_abstention_threshold=0.2,
         **kw,

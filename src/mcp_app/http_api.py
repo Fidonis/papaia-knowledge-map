@@ -276,7 +276,14 @@ def admin_routes(service: MapService) -> list[Route]:
             entries.append(data)
         # Manifests come from YAML, which parses timestamps into datetimes.
         payload = json.loads(
-            json.dumps({"entries": entries, "settings": _public_settings(settings)}, default=str)
+            json.dumps(
+                {
+                    "entries": entries,
+                    "catalog": service.store.catalog_status(),
+                    "settings": _public_settings(settings),
+                },
+                default=str,
+            )
         )
         return JSONResponse(payload)
 
@@ -405,6 +412,6 @@ def _public_settings(settings) -> dict:
         "refine_min_occurrences": settings.refine_min_occurrences,
         "embedder": "api" if settings.embedding_api_url else "lexical",
         "embedding_model": settings.embedding_model if settings.embedding_api_url else None,
-        "audiences": list(settings.oidc_audiences),
+        "audiences": [settings.oidc_audience],
         "goldset_configured": bool(settings.goldset_path),
     }

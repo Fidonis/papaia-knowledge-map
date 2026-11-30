@@ -6,10 +6,13 @@ papAIa core-profile container, a standalone container, or a local process.
 
 from __future__ import annotations
 
+import json
 import os
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from functools import lru_cache
+from types import MappingProxyType
 
 
 def _env(name: str, default: str | None = None) -> str | None:
@@ -36,31 +39,44 @@ def _env_bool(name: str, default: bool) -> bool:
     return raw.lower() in ("1", "true", "yes", "on")
 
 
-def _csv(raw: str | None) -> tuple[str, ...]:
-    return tuple(part.strip() for part in (raw or "").split(",") if part.strip())
-
-
 def _env_float(name: str, default: float) -> float:
     raw = _env(name)
     return float(raw) if raw is not None else default
 
 
+DEFAULT_CATALOG_FILE = "/run/papaia/platform/services.json"
+MAX_PATH_LEN = 4096
+
+
 @dataclass(frozen=True)
 class Settings:
     # --- OIDC resource server ---
+    # Exact issuer of the tokens (https); the discovery document must name it.
     oidc_issuer_url: str
-    # Accepted audiences. More than one lets another resource server (a team
-    # assistant) forward its users' tokens here when the operator wants that;
-    # the recommended path is still a token exchange to this audience.
-    oidc_audiences: tuple[str, ...]
-    # Optional allowlist of the authorized party (azp): only tokens issued to
-    # these clients are accepted. Empty = any client.
-    oidc_allowed_azp: tuple[str, ...] = ()
-    oidc_jwks_cache_ttl: int = 3600
-    oidc_roles_claim: str = "roles"
+    # The one audience of this server. A token must carry exactly this `aud`;
+    # other modules reach the map through a token exchange to it.
+    oidc_audience: str
+    # Seconds after which the issuer's keys are fetched again.
+    oidc_jwks_cache_ttl: int = 300
+
+    # --- Check chain ---
+    # azp allow list, generated from the released pairings and mounted
+    # read-only. Missing, empty or invalid: every token is refused.
+    authz_allowlist_file: str = "/run/papaia/security/azp-allowlist.json"
+    # `addon`, or `platform` for a server the chat client may call with a
+    # token that carries several audiences.
+    authz_trust: str = "addon"
+    # Chain holder -> its one allowed origin, as published in the catalog.
+    authz_upstream_origins: Mapping[str, tuple[str, ...]] = field(
+        default_factory=lambda: MappingProxyType({})
+    )
 
     # --- Map input ---
     map_dir: str = "/map"
+    # The platform catalog, mounted read-only by the core. Its `mcp` entries
+    # are the map's inventory of connected servers; absent means stand-alone
+    # operation without the platform.
+    catalog_file: str = DEFAULT_CATALOG_FILE
 
     # --- Routing ---
     # OpenAI-compatible embeddings endpoint (e.g. LiteLLM). When unset, the
@@ -143,22 +159,89 @@ class ConfigError(Exception):
     """A required environment variable is missing or malformed."""
 
 
+JWKS_CACHE_TTL_RANGE = (30, 3600)
+MAX_UPSTREAM_ORIGINS_LEN = 4096
+
+
+def _catalog_file(raw: str | None) -> str:
+    """An absolute path of printable characters; the default when unset."""
+    if raw is None or raw == "":
+        return DEFAULT_CATALOG_FILE
+    if len(raw) > MAX_PATH_LEN or not raw.startswith("/") or not raw.isprintable():
+        raise ConfigError(
+            f"KM_CATALOG_FILE must be an absolute path of at most {MAX_PATH_LEN} "
+            "printable characters"
+        )
+    return raw
+
+
+def _upstream_origins(raw: str | None) -> Mapping[str, tuple[str, ...]]:
+    """AUTHZ_UPSTREAM_ORIGINS: a JSON object of chain holder -> list of
+    origins. The names themselves are checked by the check chain at start."""
+    if raw is None:
+        return MappingProxyType({})
+    if len(raw) > MAX_UPSTREAM_ORIGINS_LEN:
+        raise ConfigError("AUTHZ_UPSTREAM_ORIGINS is too long")
+    try:
+        data = json.loads(raw)
+    except ValueError as exc:
+        raise ConfigError("AUTHZ_UPSTREAM_ORIGINS must be a JSON object") from exc
+    if not isinstance(data, dict):
+        raise ConfigError("AUTHZ_UPSTREAM_ORIGINS must be a JSON object")
+    origins: dict[str, tuple[str, ...]] = {}
+    for holder, names in data.items():
+        if not isinstance(names, list) or not all(isinstance(name, str) for name in names):
+            raise ConfigError("AUTHZ_UPSTREAM_ORIGINS values must be lists of client names")
+        origins[holder] = tuple(names)
+    return MappingProxyType(origins)
+
+
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
     issuer = _env("OIDC_ISSUER_URL")
-    audiences = _csv(_env("OIDC_AUDIENCE"))
-    if not issuer or not audiences:
+    audience = _env("OIDC_AUDIENCE")
+    if not issuer or not audience:
         raise ConfigError("OIDC_ISSUER_URL and OIDC_AUDIENCE are required")
+    if not issuer.startswith("https://"):
+        raise ConfigError("OIDC_ISSUER_URL must be the exact https issuer of the tokens")
+    if "," in audience or any(char.isspace() for char in audience):
+        raise ConfigError(
+            "OIDC_AUDIENCE takes exactly one audience; other modules reach the "
+            "map through a token exchange to it"
+        )
+    # Settings of earlier releases that would now be ignored silently: a
+    # deployment relying on them must not start with weaker checks than it
+    # expects.
+    if _env("OIDC_ALLOWED_AZP") is not None:
+        raise ConfigError(
+            "OIDC_ALLOWED_AZP is no longer read; released clients come from the "
+            "allow list file (AUTHZ_ALLOWLIST_FILE)"
+        )
+    if (_env("OIDC_ROLES_CLAIM", "roles") or "roles") != "roles":
+        raise ConfigError("OIDC_ROLES_CLAIM is no longer read; roles come from the claim `roles`")
+    trust = (_env("AUTHZ_TRUST", "addon") or "addon").lower()
+    if trust not in ("addon", "platform"):
+        raise ConfigError("AUTHZ_TRUST must be addon or platform")
+    try:
+        jwks_cache_ttl = _env_int("OIDC_JWKS_CACHE_TTL", 300, minimum=JWKS_CACHE_TTL_RANGE[0])
+    except ValueError as exc:
+        raise ConfigError(str(exc)) from exc
+    if jwks_cache_ttl > JWKS_CACHE_TTL_RANGE[1]:
+        raise ConfigError(f"OIDC_JWKS_CACHE_TTL must be <= {JWKS_CACHE_TTL_RANGE[1]}")
     learning_mode = (_env("KM_LEARNING_MODE", "aggregate") or "aggregate").lower()
     if learning_mode not in ("off", "aggregate", "full"):
         raise ConfigError("KM_LEARNING_MODE must be one of off, aggregate, full")
     return Settings(
-        oidc_issuer_url=issuer.rstrip("/"),
-        oidc_audiences=audiences,
-        oidc_allowed_azp=_csv(_env("OIDC_ALLOWED_AZP")),
-        oidc_jwks_cache_ttl=_env_int("OIDC_JWKS_CACHE_TTL", 3600, minimum=1),
-        oidc_roles_claim=_env("OIDC_ROLES_CLAIM", "roles") or "roles",
+        # Taken verbatim: the issuer must equal the `iss` claim exactly.
+        oidc_issuer_url=issuer,
+        oidc_audience=audience,
+        oidc_jwks_cache_ttl=jwks_cache_ttl,
+        authz_allowlist_file=_env("AUTHZ_ALLOWLIST_FILE", "/run/papaia/security/azp-allowlist.json")
+        or "/run/papaia/security/azp-allowlist.json",
+        authz_trust=trust,
+        authz_upstream_origins=_upstream_origins(_env("AUTHZ_UPSTREAM_ORIGINS")),
         map_dir=_env("KM_MAP_DIR", "/map") or "/map",
+        catalog_file=_catalog_file(_env("KM_CATALOG_FILE")),
         embedding_api_url=_env("KM_EMBEDDING_API_URL"),
         embedding_api_key=_env("KM_EMBEDDING_API_KEY"),
         embedding_model=_env("KM_EMBEDDING_MODEL", "nomic-embed-text") or "nomic-embed-text",
