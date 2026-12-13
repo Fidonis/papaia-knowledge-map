@@ -28,6 +28,7 @@ import sys
 import threading
 import time
 from collections.abc import Callable, Iterable, Mapping
+from datetime import UTC, datetime
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any
@@ -49,6 +50,7 @@ logger = logging.getLogger(__name__)
 
 # Catalog entry the rows of this server are recorded under.
 CATALOG_ID = "knowledge-map.sources"
+AUDIT_FORMAT = "papaia.audit/1"
 # Operations recorded by the chain: any message on the MCP path, and any
 # request of the REST API.
 MCP_OPERATION = "mcp_session"
@@ -109,6 +111,27 @@ def log_audit_row(row: Mapping[str, Any]) -> None:
         _audit_logger.info("%s", line)
     else:
         _write_audit_line(line)
+
+
+def operation_row(
+    principal: Principal, *, operation: str, effect: str, now: float | None = None
+) -> dict[str, Any]:
+    """The server's own `papaia.audit/1` row of one allowed operation call: who called
+    (from the verified token, never the token), which operation of which catalog entry,
+    with which effect, under the request's correlation id. The writer is the server's
+    audience, as in the rows the check chain writes."""
+    moment = datetime.fromtimestamp(time.time() if now is None else now, UTC)
+    return {
+        "format": AUDIT_FORMAT,
+        "time": moment.strftime("%Y-%m-%dT%H:%M:%S.") + f"{moment.microsecond // 1000:03d}Z",
+        "writer": principal.audience,
+        "result": "allowed",
+        "event": "operation",
+        **principal.audit_fields(),
+        "catalog_id": CATALOG_ID,
+        "operation": operation,
+        "effect": effect,
+    }
 
 
 class AllowListSource:

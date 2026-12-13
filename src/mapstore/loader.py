@@ -207,10 +207,18 @@ class MapStore:
         self._self_audience = self_audience
         self._merged: dict[str, Source] = {}
         self._merged_key: tuple[object, ...] | None = None
+        self._as_of: datetime | None = None
 
     @property
     def directory(self) -> Path:
         return self._dir
+
+    @property
+    def as_of(self) -> datetime | None:
+        """When the map as served now was loaded or last merged with the catalog (UTC);
+        None before the first load."""
+        self.sources  # noqa: B018 - reloads and merges as a request would
+        return self._as_of
 
     @property
     def sources(self) -> dict[str, Source]:
@@ -226,6 +234,7 @@ class MapStore:
         if key != self._merged_key:
             self._merged = merge_inventory(self._sources, current, self._self_audience)
             self._merged_key = key
+            self._as_of = datetime.now(UTC)
         return self._merged
 
     def catalog_status(self) -> dict[str, object] | None:
@@ -282,6 +291,7 @@ class MapStore:
             raise MapError(f"knowledge map failed to load: {exc}") from exc
         self._sources = loaded
         self._signature = signature
+        self._as_of = datetime.now(UTC)
         logger.info("knowledge map loaded: %d sources", len(loaded))
 
     @staticmethod
