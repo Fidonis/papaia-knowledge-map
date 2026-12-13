@@ -299,15 +299,16 @@ while a single-file mount would keep the old list until a restart. A missing,
 empty or invalid file refuses every token. Refusals answer with `application/problem+json`
 (`PK-AUTH-001` with 401, `PK-ACCESS-001` with 403) and never tell the reason;
 the reason is in the server log. Each refusal writes one `papaia.audit/1` row
-(`result: denied`, with `sub`, `azp`, `aud` and the correlation id, never any
-part of the token) as a JSON line to the logger `papaia_knowledge_map.audit`.
+(`result: denied`, catalog id `knowledge-map`, with `sub`, `azp`, `aud` and the
+correlation id, never any part of the token) as a JSON line to the logger
+`papaia_knowledge_map.audit`.
 That logger has its own level and handler: the rows go to standard error as
 plain JSON lines regardless of `LOG_LEVEL` and are not passed to the root
 logger.
 
 Every recorded `report_outcome` writes one `papaia.audit/1` row of its own to the
 same logger: `event: operation`, `result: allowed`, `role: server`, catalog id
-`knowledge-map.sources`, operation `report_outcome`, effect `write`, with `sub`,
+`knowledge-map`, operation `report_outcome`, effect `write`, with `sub`,
 `azp`, `aud` and the correlation id of the request. Reading tools write no row.
 
 The admin API is not part of the chain; it stays behind `KM_ADMIN_TOKEN`.

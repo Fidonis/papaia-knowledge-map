@@ -48,8 +48,10 @@ from papaia_kit.authz import (
 
 logger = logging.getLogger(__name__)
 
-# Catalog entry the rows of this server are recorded under.
-CATALOG_ID = "knowledge-map.sources"
+# Catalog entry the rows of this server are recorded under: the id of the entry the
+# core declares for this server (profile `knowledge-map`). The kit's audit-per-write
+# check compares the operation rows against exactly that id.
+CATALOG_ID = "knowledge-map"
 AUDIT_FORMAT = "papaia.audit/1"
 # Operations recorded by the chain: any message on the MCP path, and any
 # request of the REST API.
