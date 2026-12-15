@@ -355,3 +355,11 @@ def test_reading_operations_write_no_operation_row(client, issuer, audit_rows):
     session.call("check_access", {"resources": _resources("wiki.main"), "right": "read"}, cid)
     assert [row for row in audit_rows.rows() if row.get("operation") in
             ("describe_access", "check_access")] == []
+
+
+def test_a_refused_field_name_cannot_forge_a_log_line(client, issuer, caplog):
+    session = Session(client, issuer.token(azp=STUDIO, roles=["staff"]))
+    with caplog.at_level("INFO", logger="mcp_app.guard"):
+        session.call("describe_access", {"x\nINFO forged": 1, "y" * 5000: 1})
+    (record,) = [r for r in caplog.records if r.name == "mcp_app.guard"]
+    assert "\n" not in record.getMessage() and len(record.getMessage()) < 300

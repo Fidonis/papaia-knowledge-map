@@ -93,7 +93,8 @@ def _refusal(scope: Scope, body: bytes) -> dict[str, Any] | None:
     problem = check_access_input(name, params.get("arguments", {}))
     if problem is None:
         return None
-    logger.info("Refused %s: %s", name, problem)
+    # The problem may name an unknown field, which the caller chose: quoted and cut.
+    logger.info("Refused %s: %.200r", name, problem)
     envelope = build_envelope(INVALID_INPUT_CODE, correlation_id=_correlation_id(scope, params))
     return {
         "jsonrpc": "2.0",
