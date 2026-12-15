@@ -19,6 +19,7 @@ from routing.engine import RoutingEngine
 from service import MapService
 from telemetry import Telemetry
 
+from .guard import StandardOperationGuard
 from .http_api import admin_routes, rest_routes
 from .middleware import AuthzMiddleware
 from .tools import register_tools
@@ -101,5 +102,8 @@ def create_app(settings: Settings, *, authz: ServerAuthz | None = None) -> Starl
     app.add_route("/health", _health, methods=["GET"])
     for route in [*rest_routes(service), *admin_routes(service)]:
         app.router.routes.append(route)
+    # Inner to outer: the guard of the standard operations' input runs behind the
+    # check chain, so only a verified caller's request body is read.
+    app.add_middleware(StandardOperationGuard, path=settings.mcp_path)
     app.add_middleware(AuthzMiddleware, authz=authz)
     return app
