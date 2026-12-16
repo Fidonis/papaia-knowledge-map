@@ -28,6 +28,8 @@ FIXED = {
     "libssl3t64": ("3.5.10-1~deb13u1", "CVE-2026-107494"),
     "openssl": ("3.5.10-1~deb13u1", "CVE-2026-124709"),
     "openssl-provider-legacy": ("3.5.10-1~deb13u1", "CVE-2026-107494"),
+    "passwd": ("1:4.17.5-0+deb13u1", "CVE-2026-150246"),
+    "login.defs": ("1:4.17.5-0+deb13u1", "CVE-2026-150246"),
 }
 
 INSECURE_APT = (
