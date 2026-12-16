@@ -53,12 +53,23 @@ FROM python:3.12-slim@sha256:191083cdf6c7bda8c76158983163ead5d5cf7b77cf3033e805b
 # package is added or upgraded):
 #   CVE-2026-124851 (HIGH) libzstd1 1.5.7+dfsg-1+deb13u1
 #   CVE-2026-85091  (HIGH) zlib1g   1:1.3.dfsg+really1.3.1-1+deb13u1
+#   CVE-2026-136270 (HIGH) libc6, libc-bin  2.41-12+deb13u6
+#   CVE-2026-107494, CVE-2026-124709 (HIGH) libssl3t64, openssl,
+#                   openssl-provider-legacy  3.5.10-1~deb13u1
+#   CVE-2026-150246 (HIGH) passwd, login.defs  1:4.17.5-0+deb13u1
 # docker/check-image-packages.sh asserts these versions in the built image.
 # Drop a line once the pinned base carries its fix.
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends --only-upgrade \
         libzstd1=1.5.7+dfsg-1+deb13u1 \
         zlib1g=1:1.3.dfsg+really1.3.1-1+deb13u1 \
+        libc6=2.41-12+deb13u6 \
+        libc-bin=2.41-12+deb13u6 \
+        libssl3t64=3.5.10-1~deb13u1 \
+        openssl=3.5.10-1~deb13u1 \
+        openssl-provider-legacy=3.5.10-1~deb13u1 \
+        passwd=1:4.17.5-0+deb13u1 \
+        login.defs=1:4.17.5-0+deb13u1 \
     && rm -rf /var/lib/apt/lists/*
 
 # PATH puts the venv first; the two PYTHON* vars keep the container quiet and
