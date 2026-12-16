@@ -15,7 +15,9 @@ set -eu
 
 # Keep in step with the runtime stage of the Dockerfile (a unit test compares
 # both lists).
-PINS="libzstd1=1.5.7+dfsg-1+deb13u1 zlib1g=1:1.3.dfsg+really1.3.1-1+deb13u1"
+PINS="libzstd1=1.5.7+dfsg-1+deb13u1 zlib1g=1:1.3.dfsg+really1.3.1-1+deb13u1
+libc6=2.41-12+deb13u6 libc-bin=2.41-12+deb13u6 libssl3t64=3.5.10-1~deb13u1
+openssl=3.5.10-1~deb13u1 openssl-provider-legacy=3.5.10-1~deb13u1 passwd=1:4.17.5-0+deb13u1 login.defs=1:4.17.5-0+deb13u1"
 
 # Keep in step with the builder stage of the Dockerfile (a unit test compares
 # both lists). Files under the kit's _data/vectors directory.
