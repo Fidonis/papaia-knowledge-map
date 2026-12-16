@@ -23,6 +23,13 @@ BASE_RE = re.compile(r"\Apython:3\.12-slim@sha256:[0-9a-f]{64}\Z")
 FIXED = {
     "libzstd1": ("1.5.7+dfsg-1+deb13u1", "CVE-2026-124851"),
     "zlib1g": ("1:1.3.dfsg+really1.3.1-1+deb13u1", "CVE-2026-85091"),
+    "libc6": ("2.41-12+deb13u6", "CVE-2026-136270"),
+    "libc-bin": ("2.41-12+deb13u6", "CVE-2026-136270"),
+    "libssl3t64": ("3.5.10-1~deb13u1", "CVE-2026-107494"),
+    "openssl": ("3.5.10-1~deb13u1", "CVE-2026-124709"),
+    "openssl-provider-legacy": ("3.5.10-1~deb13u1", "CVE-2026-107494"),
+    "passwd": ("1:4.17.5-0+deb13u1", "CVE-2026-150246"),
+    "login.defs": ("1:4.17.5-0+deb13u1", "CVE-2026-150246"),
 }
 
 INSECURE_APT = (

@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-16
+
+Security release: the image takes further Debian fixes. The server itself is
+unchanged; no configuration change is needed.
+
+### Security
+
+- The image takes the Debian 13 security fixes for CVE-2026-136270 (`libc6`,
+  `libc-bin` 2.41-12+deb13u6), CVE-2026-107494 and CVE-2026-124709
+  (`libssl3t64`, `openssl`, `openssl-provider-legacy` 3.5.10-1~deb13u1) and
+  CVE-2026-150246 (`passwd`, `login.defs` 1:4.17.5-0+deb13u1).
+  `docker/check-image-packages.sh` asserts these versions as well.
+
 ## [0.3.0] - 2026-11-30
 
 Tokens are checked by the shared check chain of the platform kit, and
@@ -171,6 +184,7 @@ entry also lists the initial server.
   placeholder (`CHANGE_ME`, `GENERATE_…`, …) disables the admin API with a
   log line instead of guarding it.
 
-[Unreleased]: https://github.com/Fidonis/papaia-knowledge-map/compare/v0.3.0...main
+[Unreleased]: https://github.com/Fidonis/papaia-knowledge-map/compare/v0.3.1...main
+[0.3.1]: https://github.com/Fidonis/papaia-knowledge-map/releases/tag/v0.3.1
 [0.3.0]: https://github.com/Fidonis/papaia-knowledge-map/releases/tag/v0.3.0
 [0.2.0]: https://github.com/Fidonis/papaia-knowledge-map/releases/tag/v0.2.0
