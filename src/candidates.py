@@ -289,7 +289,10 @@ class Candidates:
         visible = sorted(visible, key=lambda s: s.id)
         disclosable = disclosable_ids(visible, acknowledged)
 
-        servers = self._servers(visible, roles)
+        # Catalog ids of the whole inventory: an entry with one of these ids
+        # declares that server even without an access path naming it.
+        catalog_ids = _catalog_ids(store)
+        servers = self._servers(visible, roles, catalog_ids)
         excluded: list[dict] = []
 
         # Exactly what `describe` acknowledges: entries that exist for this
@@ -316,7 +319,7 @@ class Candidates:
                 continue
             kept, withheld = plans[server.id]
             entry = self._entry(
-                server, kept, withheld, data_class, store, roles, disclosable, blocked
+                server, kept, withheld, data_class, store, roles, disclosable, blocked, catalog_ids
             )
             offered.append((scores.get(server.id, 0.0), server.id, entry))
         offered.sort(key=lambda item: (-item[0], item[1]))
@@ -330,7 +333,8 @@ class Candidates:
             "excluded": [{"server_id": sid, "reason": reason} for reason, sid in excluded],
             "class_checked": data_class is not None and all(e["class_checked"] for e in entries),
             # Where the tool limits come from: "catalog", "none" (no catalog
-            # configured) or "invalid" (configured, but no valid version read).
+            # configured), "invalid" (configured, but no valid version read) or
+            # "stale" (the last valid version, the file is broken or gone since).
             "limits": store.limits,
             "map_hash": _map_hash(visible),
             "as_of": format_as_of(store.as_of),
@@ -341,11 +345,16 @@ class Candidates:
 
     # ------------------------------------------------------------- servers
     @staticmethod
-    def _servers(visible: list[Source], roles: frozenset[str] | None) -> dict[str, _Server]:
+    def _servers(
+        visible: list[Source], roles: frozenset[str] | None, catalog_ids: frozenset[str]
+    ) -> dict[str, _Server]:
         servers: dict[str, _Server] = {}
         for source in visible:
-            if source.kind == KIND_SOURCE:
-                for target, paths in _targets(source.visible_access(roles)).items():
+            if source.kind in (KIND_SOURCE, KIND_REFERENCE):
+                targets = _targets(source.visible_access(roles))
+                if source.id in catalog_ids:
+                    targets.setdefault(source.id, [])  # a shared id, no path needed
+                for target, paths in targets.items():
                     server = servers.setdefault(target, _Server(target))
                     server.sources.append(source)
                     server.paths.extend(paths)
@@ -422,6 +431,7 @@ class Candidates:
         roles: frozenset[str] | None,
         disclosable: set[str],
         blocked: set[str],
+        catalog_ids: frozenset[str],
     ) -> dict:
         inventory = server.inventory
         remaining = {t.name for t in tools}
@@ -448,7 +458,14 @@ class Candidates:
             "source_ids": [s.id for s in described],
             "system": inventory.system if inventory is not None else server.id,
             "text": self._text(
-                replace(server, sources=described), names, store, roles, disclosable, blocked
+                replace(server, sources=described),
+                names or [t.name for t in tools],
+                store,
+                roles,
+                disclosable,
+                blocked,
+                catalog_ids,
+                entries_withheld=bool(server.sources) and not described,
             ),
             "key_tools": names,
             "tools": [
@@ -461,7 +478,9 @@ class Candidates:
         }
         if limits:
             entry["max_class"] = min(limits, key=lambda c: data_classes.parse(c).rank)
-        if not described:
+        # Undescribed means that no entry reaches it, not that the entries
+        # which do are about withheld tools only.
+        if not server.sources:
             entry["unverified"] = True
         return entry
 
@@ -473,6 +492,9 @@ class Candidates:
         roles: frozenset[str] | None,
         disclosable: set[str],
         blocked: set[str],
+        catalog_ids: frozenset[str],
+        *,
+        entries_withheld: bool,
     ) -> str:
         described = server.sources
         if not described:
@@ -482,7 +504,13 @@ class Candidates:
             unit = f"{inventory.system}: {inventory.coverage}".rstrip(": ")
             if names:
                 unit += f". Tools: {', '.join(names)}"
-            unit += ". The map does not describe this server; judge it by its name and tools."
+            if entries_withheld:
+                unit += (
+                    ". What the map says about this server concerns tools withheld for this "
+                    "conversation's class; judge it by its name and remaining tools."
+                )
+            else:
+                unit += ". The map does not describe this server; judge it by its name and tools."
             return render_text([_clip(unit, UNIT_LIMIT * 2)], [], [], [])
 
         several = len(described) > 1
@@ -511,7 +539,9 @@ class Candidates:
                 what = " ".join(str(note["what"]).split())
                 if not what:
                     continue
-                pointer, targets = self._pointer(note["instead"], store, roles, blocked)
+                pointer, targets = self._pointer(
+                    note["instead"], store, roles, blocked, catalog_ids
+                )
                 if targets == frozenset({server.id}):
                     continue  # it points back here: nothing to redirect
                 unit = what + pointer
@@ -523,7 +553,11 @@ class Candidates:
 
     @staticmethod
     def _pointer(
-        instead: str | None, store: Snapshot, roles: frozenset[str] | None, blocked: set[str]
+        instead: str | None,
+        store: Snapshot,
+        roles: frozenset[str] | None,
+        blocked: set[str],
+        catalog_ids: frozenset[str],
     ) -> tuple[str, frozenset[str]]:
         """Where to look instead, named only when the person may know the
         target exists (the pointer is already trimmed by `visible_not_covered`)
@@ -533,12 +567,24 @@ class Candidates:
             return "", frozenset()
         if roles is not None and not target.visible_to(roles):
             return f" -> {target.system} (needs another role)", frozenset()
-        reached = sorted(_targets(target.visible_access(roles)))
+        servers = set(_targets(target.visible_access(roles)))
+        if target.kind in (KIND_SOURCE, KIND_REFERENCE) and target.id in catalog_ids:
+            servers.add(target.id)
+        reached = sorted(servers)
         if reached and set(reached) <= blocked:
             return "", frozenset()  # it lives only on servers left out for the class
         reached = [r for r in reached if r not in blocked]
         where = f" [server: {', '.join(reached)}]" if reached else ""
         return f" -> {target.system}{where}", frozenset(reached)
+
+
+def _catalog_ids(store: Snapshot) -> frozenset[str]:
+    """The catalog ids of the inventoried servers."""
+    return frozenset(
+        target
+        for source in store.sources.values()
+        if source.kind == KIND_MCP and (target := first_server(source.access))
+    )
 
 
 def _paths(source: Source, server_id: str, roles: frozenset[str] | None) -> list[AccessPath]:

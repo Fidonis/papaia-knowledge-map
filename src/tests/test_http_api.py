@@ -417,3 +417,29 @@ def test_rest_candidates_validate_input(app_client):
         )
         assert res.status_code == 200 and res.json()["class_checked"] is False  # no catalog
 
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        b'{"data_class": "special"',
+        b'["special"]',
+        b'"special"',
+        b"data_class=special",
+        b'{"dataClass": "special"}',
+        b'{"data_class": "special", "extra": 1}',
+    ],
+)
+def test_rest_candidates_refuse_a_body_that_would_drop_the_class(app_client, content):
+    # Both fields are optional, so an unreadable body must not count as an empty one.
+    make, _ = app_client
+    with make() as client:
+        res = client.post("/api/v1/candidates", content=content, headers=bearer("user-token"))
+        assert res.status_code == 400, content
+
+
+@pytest.mark.parametrize("content", [b"", b"{}", b'{"data_class": null, "questions": null}'])
+def test_rest_candidates_accept_a_body_without_values(app_client, content):
+    make, _ = app_client
+    with make() as client:
+        res = client.post("/api/v1/candidates", content=content, headers=bearer("user-token"))
+        assert res.status_code == 200, content

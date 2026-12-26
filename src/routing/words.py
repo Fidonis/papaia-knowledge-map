@@ -51,6 +51,8 @@ _ID_RE = re.compile(r"(?<![\w/.-])(?=[\w/.-]*\d)[^\W_]+(?:[-_/.][^\W_]+)+(?!\w)"
 # Umlauts fold to their two-letter spelling, so that "Muell" meets "Müll" and
 # "Groesse" meets "Größe", and "wäre" stays apart from "Ware".
 _FOLD = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss"})
+# The same word without its umlaut dots, to find the singular of an umlaut plural.
+_BARE = str.maketrans({"ä": "a", "ö": "o", "ü": "u"})
 
 # Weight of the field a word was found in. A synonym or label is vocabulary the
 # author chose for matching; example queries are phrased like needs; coverage
@@ -144,10 +146,6 @@ _STOP_WORDS = frozenset(
 )
 
 
-def _collapse(word: str) -> str:
-    return word.replace("ae", "a").replace("oe", "o").replace("ue", "u")
-
-
 def stem(word: str) -> tuple[str, str]:
     """Cut one inflection suffix off an already folded word: (stem, suffix), the
     suffix empty when none was cut."""
@@ -196,7 +194,10 @@ _UMLAUT_PLURAL_END = ("el", "er")
 _NOT_PLURAL_END = re.compile(r".*(?:ung|heit|keit|lich|isch|schaft)$")
 
 
-def _term(word: str, umlaut: bool = False) -> Term:
+def _term(word: str, bare: str = "") -> Term:
+    """`bare` is the folded spelling of a word written with real umlauts, without
+    their dots; empty for every other word. It cannot be read off `word`, where
+    an umlaut and a written "ue" ("Steuer") look the same."""
     root, suffix = stem(word)
     forms = {(root, suffix)}
     if suffix == "s":
@@ -211,19 +212,14 @@ def _term(word: str, umlaut: bool = False) -> Term:
     if len(word) >= 7 and word.startswith("ge") and word.endswith("t") and word.isalpha():
         forms.add((stem(word[2:-1])[0], "en"))
     plain: set[str] = set()
-    if umlaut and word.isalpha():
-        collapsed = _collapse(word)
-        base, cut = stem(collapsed)
+    if bare and word.isalpha():
+        base, cut = stem(bare)
         if cut:
             plain.add(base)
-        if collapsed.endswith("er") and len(collapsed) - 2 >= 3:
-            plain.add(collapsed[:-2])
-        if (
-            len(collapsed) >= 5
-            and collapsed.endswith(_UMLAUT_PLURAL_END)
-            and not _NOT_PLURAL_END.match(collapsed)
-        ):
-            plain.add(collapsed)
+        if bare.endswith("er") and len(bare) - 2 >= 3:
+            plain.add(bare[:-2])
+        if len(bare) >= 5 and bare.endswith(_UMLAUT_PLURAL_END) and not _NOT_PLURAL_END.match(bare):
+            plain.add(bare)
         plain.discard(root)
         plain.discard(word)
     return Term(
@@ -236,25 +232,34 @@ def _term(word: str, umlaut: bool = False) -> Term:
     )
 
 
-def _words(text: str) -> list[tuple[str, str]]:
-    """The folded words of `text` as (word, kind). A code with a digit
+def _bare(token: str) -> str:
+    """The folded spelling of `token` without umlaut dots, "" when it has none."""
+    lower = token.lower()
+    bare = lower.translate(_BARE)
+    return fold(bare) if bare != lower else ""
+
+
+def _words(text: str) -> list[tuple[str, str, str]]:
+    """The folded words of `text` as (word, kind, bare spelling). A code with a digit
     ("A-2026-0412") is one word of kind "code", followed by its letter-only
     parts of three or more letters as ordinary words ("Q4-Umsatz" also yields
     "umsatz"). A two-letter abbreviation in capitals is of kind "abbr"."""
-    out: list[tuple[str, str]] = []
+    out: list[tuple[str, str, str]] = []
+    # A decomposed umlaut (a plain vowel and a combining mark) would split its word.
+    text = unicodedata.normalize("NFC", text)
     for m in _ID_RE.finditer(text):
-        out.append((fold(m.group()), "code"))
+        out.append((fold(m.group()), "code", ""))
         for part in re.split(r"[-_/.]", m.group()):
             if len(part) >= 3 and part.isalpha():
-                out.append((fold(part), "word_u" if any(c in "äöüÄÖÜ" for c in part) else "word"))
+                out.append((fold(part), "word", _bare(part)))
     for match in _TOKEN_RE.finditer(_ID_RE.sub(" ", text)):
         token = match.group()
         word = fold(token)
         if len(token) == 2 and token.isalpha() and token.isupper():
             if word not in _AMBIGUOUS_CAPS:
-                out.append((word, "abbr"))
+                out.append((word, "abbr", ""))
             continue
-        out.append((word, "word_u" if any(c in "äöüÄÖÜ" for c in token) else "word"))
+        out.append((word, "word", _bare(token)))
     return out
 
 
@@ -262,7 +267,7 @@ def terms(text: str) -> list[Term]:
     """The distinct content words of `text`."""
     seen: set[str] = set()
     out: list[Term] = []
-    for word, kind in _words(text):
+    for word, kind, bare in _words(text):
         if kind == "code":
             term = Term(word, frozenset({(word, "")}), frozenset(), False, word, frozenset({word}))
         elif kind == "abbr":
@@ -272,7 +277,7 @@ def terms(text: str) -> list[Term]:
                 continue
             if len(word) < 3 and not (len(word) == 2 and any(c.isdigit() for c in word)):
                 continue
-            term = _term(word, umlaut=kind == "word_u")
+            term = _term(word, bare)
         if term.stem in seen:
             continue
         seen.add(term.stem)
@@ -416,6 +421,10 @@ class SourceTerms:
         self.plains = frozenset(plain)
         self.surfaces = frozenset(surface)
 
+    def suffixes(self) -> Iterable[tuple[str, Iterable[str]]]:
+        """Every stem of this source with the suffixes it was found with."""
+        return self._by_stem.items()
+
     def match(self, term: Term) -> float:
         """Best weighted match of `term` among the words of this source."""
         top = 0.0
@@ -456,14 +465,16 @@ class _Corpus:
     def __init__(self, sources: list[Source], index: dict[int, SourceTerms]) -> None:
         self.sources = sources  # kept alive: the cache key is made of their ids
         self.size = len(sources)
-        self._stem_ids: dict[str, set[int]] = {}
+        self._stem_ids: dict[str, dict[str, set[int]]] = {}  # stem -> suffix -> sources
         self._plain_ids: dict[str, set[int]] = {}
         self._surface_ids: dict[str, set[int]] = {}
         self._term_ids: dict[Term, set[int]] = {}
         for number, source in enumerate(sources):
             terms_of = index[id(source)]
-            for stem_ in terms_of.stems:
-                self._stem_ids.setdefault(stem_, set()).add(number)
+            for stem_, suffixes in terms_of.suffixes():
+                by_suffix = self._stem_ids.setdefault(stem_, {})
+                for suffix in suffixes:
+                    by_suffix.setdefault(suffix, set()).add(number)
             for surface_ in terms_of.surfaces:
                 self._surface_ids.setdefault(surface_, set()).add(number)
             for plain_ in terms_of.plains:
@@ -479,15 +490,17 @@ class _Corpus:
         if cached is not None:
             return cached
         ids: set[int] = set()
-        for stem_, _suffix in term.forms:
-            ids |= self._stem_ids.get(stem_, set())
+        for stem_, suffix in term.forms:
+            for other, owners in self._stem_ids.get(stem_, {}).items():
+                if _same_stem(stem_, suffix, other):
+                    ids |= owners
         if term.fuzzy:
             ids |= self._plain_ids.get(term.word, set())
             for stem_, _suffix in term.forms:
                 ids |= self._plain_ids.get(stem_, set())
             for p in term.plain:
                 ids |= self._surface_ids.get(p, set())
-                ids |= self._stem_ids.get(p, set())
+                ids = ids.union(*self._stem_ids.get(p, {}).values())
             for other, owners in self._term_ids.items():
                 if _related_terms(term, other) and quality(term, other):
                     ids |= owners

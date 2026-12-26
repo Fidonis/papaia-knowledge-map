@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import unicodedata
 from pathlib import Path
 
 import pytest
 
 from mapstore.loader import parse_source
-from routing.words import WordMatcher, fold, has_close_match, quality, terms
+from routing.words import SourceTerms, WordMatcher, _Corpus, fold, has_close_match, quality, terms
 from tests.conftest import source_dict
 
 
@@ -20,7 +21,8 @@ def _make(word: str):
     """A term without the stop word filter."""
     from routing.words import _term as make
 
-    return make(fold(word), umlaut=any(c in "äöüÄÖÜ" for c in word))
+    bare = word.lower().translate(str.maketrans("äöü", "aou"))
+    return make(fold(word), bare=fold(bare) if bare != word.lower() else "")
 
 
 def _src(source_id: str, **fields):
@@ -508,3 +510,40 @@ def test_the_word_cache_follows_the_current_map_revision():
     matcher.scores("Verträge", second, population=second)
     # The sources of the earlier revision are gone from the cache.
     assert len(matcher._index) == 3
+
+
+def test_decomposed_umlauts_read_like_composed_ones():
+    composed = "Verträge und Gehälter"
+    decomposed = unicodedata.normalize("NFD", composed)
+    assert decomposed != composed
+    assert terms(decomposed) == terms(composed)
+
+
+@pytest.mark.parametrize(
+    ("plural", "singular"),
+    [
+        ("Steuersätze", "Steuersatz"),
+        ("Steuernachlässe", "Steuernachlass"),
+        ("Bauernhöfe", "Bauernhof"),
+        ("Feuerschläuche", "Feuerschlauch"),
+    ],
+)
+def test_an_umlaut_plural_meets_its_singular_next_to_a_written_ue(plural, singular):
+    # "eu" followed by a vowel-like spelling ("Steuer", "Bauern", "Feuer") is not an umlaut.
+    assert quality(_term(plural), _term(singular)) >= 0.7
+    assert quality(_term(singular), _term(plural)) >= 0.7
+
+
+def test_a_word_counts_towards_the_rarity_exactly_where_it_matches():
+    words_in_sources = [
+        "Messe", "Messer", "Messung", "Mark", "Marke", "Post", "Posten", "Kind", "Kinder",
+        "Vertrag", "Verträge", "Haus", "Häuser", "liefern", "geliefert", "Urlaubsantrag",
+        "Urlaub", "Rechner", "Rechnung", "Kurs", "Kur",
+    ]  # fmt: skip
+    sources = [_src(f"s{i}.main", coverage=word) for i, word in enumerate(words_in_sources)]
+    index = {id(s): SourceTerms(s) for s in sources}
+    corpus = _Corpus(sources, index)
+    for word in words_in_sources:
+        term = _term(word)
+        matching = sum(1 for s in sources if index[id(s)].match(term) > 0.0)
+        assert corpus.df(term) == matching, word

@@ -913,3 +913,44 @@ def test_limits_and_tools_come_from_one_snapshot(make_map, tmp_path):
     answer = service.candidates(viewer(), None, "internal")
     assert answer["candidates"][0]["tools"]  # the tools come from the catalog ...
     assert answer["limits"] == "catalog"  # ... and so does the state
+
+
+def test_withheld_descriptions_do_not_make_a_server_undescribed(world):
+    service, _ = world
+    # The one entry describing crm names only tools below the class "special";
+    # the write tool remains.
+    crm = by_id(service.candidates(viewer("staff", "sales"), None, "special"))["crm"]
+    assert crm["source_ids"] == [] and "unverified" not in crm
+    assert "does not describe" not in crm["text"]
+    assert "withheld" in crm["text"] and "update_customer" in crm["text"]
+    assert "Customers, contacts and offers." not in crm["text"]
+
+
+def test_an_undescribed_server_without_lookup_tools_names_its_tools(world):
+    service, _ = world
+    outbox = by_id(service.candidates(viewer("staff")))["outbox"]
+    assert outbox["unverified"] is True and outbox["key_tools"] == []
+    assert "send_mail" in outbox["text"]
+
+
+@pytest.mark.parametrize("kind", ["source", "reference"])
+def test_a_server_declared_by_a_shared_id_is_offered(make_map, tmp_path, kind):
+    # No access path names the server: the entry declares it by its id alone.
+    shelf = source_dict(
+        "shelf", kind=kind, system="Shelf", coverage="Archived binders.", access=[]
+    )
+    board = source_dict(
+        "board.main",
+        not_covered=[{"what": "old binders", "instead": "shelf"}],
+        access=[{"via": "mcp", "target": "board", "key_tools": ["b"]}],
+    )
+    servers = [
+        mcp_entry("shelf", "mcp-shelf", [operation("read_shelf")]),
+        mcp_entry("board", "mcp-board", [operation("b")]),
+    ]
+    service, _ = _build(make_map, tmp_path, [shelf, board], servers)
+    answer = service.candidates(viewer())
+    entry = by_id(answer)["shelf"]
+    assert entry["source_ids"] == ["shelf"] and "unverified" not in entry
+    assert "Archived binders." in entry["text"]
+    assert "[server: shelf]" in by_id(answer)["board"]["text"]

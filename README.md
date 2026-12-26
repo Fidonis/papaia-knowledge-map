@@ -237,6 +237,10 @@ Request, both fields optional:
 { "questions": ["How many vacation days do I have left?"], "data_class": "employee" }
 ```
 
+A request without a body is the request without both fields. A body that is
+not a JSON object, or that carries any other field, is a 400 (a tool error over
+MCP): a misspelled `data_class` must not be answered as "no class given".
+
 - `questions`: up to 3 strings, newest last. They **never filter**. They only
   order the candidates, by the word matcher over the entries the person may
   see (no embedding call, nothing recorded in the telemetry), so that a caller
@@ -268,6 +272,7 @@ Response:
   ],
   "excluded": [{ "server_id": "crm", "reason": "no_access" }],
   "class_checked": true,
+  "limits": "catalog",
   "map_hash": "sha256:...",
   "as_of": "2026-12-26T08:00:00Z"
 }
@@ -329,6 +334,9 @@ Response:
 - `unverified: true`: the server is inventoried, nothing declared reaches it
   and so no entry describes it; its text is its catalog description and tools.
   A server reached only through entries the person cannot see does not appear.
+  A server whose entries are all about tools withheld for the class is not
+  `unverified`: it has empty `source_ids`, and its text says so and names the
+  tools that remain.
 - `excluded[].reason`: `class_too_high` (every tool of the server is limited
   below the conversation's class) or `no_access` (the person lacks the role;
   only the servers whose own inventory entry `describe_source` acknowledges to

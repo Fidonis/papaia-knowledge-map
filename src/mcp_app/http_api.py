@@ -52,7 +52,7 @@ class _BodyTooLarge(Exception):
     pass
 
 
-async def _json_body(request: Request) -> dict:
+async def _raw_body(request: Request) -> bytes:
     declared = request.headers.get("content-length")
     if declared and declared.isdigit() and int(declared) > MAX_BODY_BYTES:
         raise _BodyTooLarge
@@ -63,11 +63,35 @@ async def _json_body(request: Request) -> dict:
         if size > MAX_BODY_BYTES:
             raise _BodyTooLarge
         chunks.append(chunk)
+    return b"".join(chunks)
+
+
+async def _json_body(request: Request) -> dict:
+    raw = await _raw_body(request)
     try:
-        body = json.loads(b"".join(chunks) or b"null")
+        body = json.loads(raw or b"null")
     except (ValueError, UnicodeDecodeError):
         return {}
     return body if isinstance(body, dict) else {}
+
+
+async def _optional_fields(request: Request, allowed: tuple[str, ...]) -> dict:
+    """The body of an operation whose fields are all optional. There, reading a
+    broken body or a misspelled field as empty would answer a narrower question
+    with the widest one (no data class: nothing left out), so both are refused.
+    No body at all stays allowed."""
+    raw = await _raw_body(request)
+    if not raw.strip():
+        return {}
+    try:
+        body = json.loads(raw)
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise InputError("request body must be a JSON object") from exc
+    if not isinstance(body, dict):
+        raise InputError("request body must be a JSON object")
+    if set(body) - set(allowed):
+        raise InputError(f"request body takes only the fields {', '.join(allowed)}")
+    return body
 
 
 def _bad(message: str, status: int = 400) -> JSONResponse:
@@ -136,7 +160,7 @@ def rest_routes(service: MapService) -> list[Route]:
         return JSONResponse(service.topics(viewer(request)))
 
     async def candidates(request: Request) -> Response:
-        body = await _json_body(request)
+        body = await _optional_fields(request, ("questions", "data_class"))
         return JSONResponse(
             service.candidates(viewer(request), body.get("questions"), body.get("data_class"))
         )
