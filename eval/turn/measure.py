@@ -1982,7 +1982,7 @@ async def main(args: argparse.Namespace) -> int:
         return made
 
     made_family: dict[str, dict[str, tuple[dict[str, Any], MapArm]]] = {}
-    if "map" in methods:
+    if "map" in methods or "map>model" in methods:  # the model arm replays this family
         api_url = os.environ.get("KM_EMBEDDING_API_URL")
         api_model = os.environ.get("KM_EMBEDDING_MODEL")
         if api_url and api_model:

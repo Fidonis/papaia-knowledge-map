@@ -89,7 +89,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   keeps one note per distinct target server and clips long notes before it
   drops any. An entry declares the server of the same id also without an
   access path. A server whose describing entries only concern withheld tools
-  says so instead of being marked `unverified`. A request body that is not a
+  is `unverified`, and its text says why. A request body that is not a
   JSON object, or carries another field than the two, is a 400.
 - Routing answers carry `mode`: `embedding`, or `lexical` when the word
   matcher alone ranked the request (no endpoint, or the endpoint failed).
