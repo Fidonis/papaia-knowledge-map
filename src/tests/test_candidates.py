@@ -780,3 +780,136 @@ def test_limits_says_where_the_class_limits_come_from(make_map, tmp_path, caplog
     assert all(not c["class_checked"] for c in answer["candidates"])
     assert str(broken) not in json.dumps(answer)
     assert sum("not usable" in r.message for r in caplog.records) == 1
+
+
+# ------------------------------------------- review: withheld tools everywhere
+def test_withheld_tools_and_excluded_servers_surface_nowhere(make_map, tmp_path):
+    described_lo = source_dict(
+        "lo.main",
+        system="Lookup shelf",
+        coverage="Lookup of public things",
+        example_queries=["find public thing"],
+        access=[{"via": "mcp", "target": "shelf", "key_tools": ["read_pub"]}],
+    )
+    described_hi = source_dict(
+        "hi.main",
+        system="Safe shelf",
+        coverage="Special things",
+        access=[{"via": "mcp", "target": "shelf", "key_tools": ["read_special"]}],
+    )
+    wiki = source_dict(
+        "wiki.main",
+        not_covered=[{"what": "public things", "instead": "pub.main"}],
+        access=[{"via": "mcp", "target": "wiki", "key_tools": ["s"]}],
+    )
+    pub = source_dict(
+        "pub.main",
+        system="Public board",
+        access=[{"via": "mcp", "target": "board", "key_tools": ["b"]}],
+    )
+    servers = [
+        mcp_entry(
+            "shelf",
+            "mcp-shelf",
+            [operation("read_pub", data_class="public"), operation("read_special", data_class="special")],
+        ),
+        mcp_entry("board", "mcp-board", [operation("b", data_class="public")]),
+        mcp_entry("wiki", "mcp-wiki", [operation("s", data_class="special")]),
+        mcp_entry("loose", "mcp-loose", [operation("old_a", data_class="public"), operation("new_b", data_class="special")]),
+    ]
+    service, _ = _build(make_map, tmp_path, [described_lo, described_hi, wiki, pub], servers)
+    answer = service.candidates(viewer(), None, "confidential")
+    wire = json.dumps(answer)
+    # A server no entry describes lists only the tools that remain.
+    loose = by_id(answer)["loose"]
+    assert "new_b" in loose["text"] and "old_a" not in loose["text"]
+    # An entry whose only tools are withheld does not describe the server any more.
+    shelf = by_id(answer)["shelf"]
+    assert shelf["source_ids"] == ["hi.main"] and shelf["key_tools"] == ["read_special"]
+    assert "Lookup shelf" not in shelf["text"] and "find public thing" not in wire
+    assert "read_pub" not in wire
+    # A server left out for the class is not named as a place to look instead.
+    assert {"server_id": "board", "reason": "class_too_high"} in answer["excluded"]
+    assert "[server: board]" not in wire and "Public board" not in wire
+    assert "public things" in by_id(answer)["wiki"]["text"]  # the statement stays
+
+
+# ------------------------------------------------------------ catalog state
+def _stale_world(make_map, tmp_path):
+    path = tmp_path / "platform" / "services.json"
+    path.parent.mkdir()
+    write_catalog(path, WIKI_SERVER)
+    clock = Clock()
+    plain = make_map(
+        [source_dict("wiki.main", access=[{"via": "mcp", "target": "wiki", "key_tools": ["search_pages"]}])]
+    )
+    store = MapStore(
+        plain.directory, catalog=ServicesReader(path, clock=clock), self_audience=AUDIENCE
+    )
+    return service_over(store), store, path, clock
+
+
+def test_a_catalog_that_breaks_after_a_valid_read_is_reported_stale(make_map, tmp_path, caplog):
+    service, _, path, clock = _stale_world(make_map, tmp_path)
+    first = service.candidates(viewer(), None, "internal")
+    assert first["limits"] == "catalog" and first["class_checked"] is True
+    path.write_text("{not json")
+    clock.now += 60
+    with caplog.at_level("WARNING"):
+        answer = service.candidates(viewer(), None, "internal")
+        service.candidates(viewer(), None, "internal")
+    assert answer["limits"] == "stale"
+    assert ids(answer) == ["wiki"]  # the last valid catalog stays in use
+    assert str(path) not in json.dumps(answer)
+    assert sum("last valid catalog stays in use" in r.message for r in caplog.records) == 1
+    path.unlink()
+    clock.now += 60
+    assert service.candidates(viewer())["limits"] == "stale"
+    write_catalog(path, WIKI_SERVER, generated_at="2026-11-22T09:00:00Z")
+    clock.now += 60
+    assert service.candidates(viewer())["limits"] == "catalog"
+
+
+def test_a_later_invalid_catalog_is_logged_after_the_file_was_absent(make_map, tmp_path, caplog):
+    path = tmp_path / "platform" / "services.json"
+    path.parent.mkdir()
+    clock = Clock()
+    plain = make_map([source_dict("wiki.main")])
+    store = MapStore(
+        plain.directory, catalog=ServicesReader(path, clock=clock), self_audience=AUDIENCE
+    )
+    service = service_over(store)
+    with caplog.at_level("WARNING"):
+        path.write_text("{broken")
+        assert service.candidates(viewer())["limits"] == "invalid"
+        path.unlink()
+        clock.now += 60
+        assert service.candidates(viewer())["limits"] == "none"
+        path.write_text("{broken again")
+        clock.now += 60
+        assert service.candidates(viewer())["limits"] == "invalid"
+    assert sum("not usable" in r.message for r in caplog.records) == 2
+
+
+def test_limits_and_tools_come_from_one_snapshot(make_map, tmp_path):
+    service, store, _, _ = _stale_world(make_map, tmp_path)
+    real = store._catalog
+
+    class Flaky:
+        """The catalog is there for the first read and gone for every later one."""
+
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def get(self):
+            self.calls += 1
+            return real.get() if self.calls == 1 else None
+
+        @property
+        def status(self):
+            return real.status
+
+    store._catalog = Flaky()
+    answer = service.candidates(viewer(), None, "internal")
+    assert answer["candidates"][0]["tools"]  # the tools come from the catalog ...
+    assert answer["limits"] == "catalog"  # ... and so does the state

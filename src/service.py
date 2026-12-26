@@ -585,13 +585,12 @@ class MapService:
             conversation_class = parse_class(data_class)
         except UnknownClassError as exc:
             raise UnprocessableInput(str(exc)) from exc
-        as_of = self.store.as_of or datetime.now(UTC)
         return self._candidates.build(
             self.store,
             viewer.caller,
             questions=asked,
             data_class=conversation_class,
-            as_of=_rfc3339(as_of),
+            format_as_of=lambda moment: _rfc3339(moment or datetime.now(UTC)),
         )
 
     def topics(self, viewer: Viewer) -> dict:

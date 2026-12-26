@@ -382,3 +382,33 @@ def test_a_refused_field_name_cannot_forge_a_log_line(client, issuer, caplog):
         session.call("describe_access", {"x\nINFO forged": 1, "y" * 5000: 1})
     (record,) = [r for r in caplog.records if r.name == "mcp_app.guard"]
     assert "\n" not in record.getMessage() and len(record.getMessage()) < 300
+
+
+@pytest.fixture
+def client_without_map(tmp_path, issuer: FakeIssuer):
+    allowlist = tmp_path / "azp-allowlist.json"
+    allowlist.write_text(
+        json.dumps({"version": 1, "audiences": {AUDIENCE: {CHAT: ["read"], STUDIO: ["read"]}}}),
+        encoding="utf-8",
+    )
+    settings = replace(
+        Settings(
+            oidc_issuer_url=ISSUER, oidc_audience=AUDIENCE, authz_allowlist_file=str(allowlist)
+        ),
+        map_dir=str(tmp_path / "no-such-map-dir"),
+    )
+    authz = build_authz(settings, jwks=JwksFetcher(ISSUER, transport=issuer.transport()))
+    with TestClient(create_app(settings, authz=authz)) as test_client:
+        yield test_client
+
+
+def test_a_map_that_was_never_loaded_does_not_name_its_directory(client_without_map, issuer):
+    session = Session(client_without_map, issuer.token(azp=STUDIO, roles=["staff"]))
+    for tool in ("list_topics", "list_candidates", "describe_access"):
+        message = session.call(tool, {})
+        assert "no-such-map-dir" not in json.dumps(message), tool
+    rest = client_without_map.get(
+        "/api/v1/topics", headers={"Authorization": f"Bearer {issuer.token(azp=CHAT, roles=['staff'])}"}
+    )
+    assert rest.status_code == 503
+    assert "no-such-map-dir" not in rest.text

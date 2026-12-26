@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Errors of the MCP tools that are not input errors, and a map that was never
+  loaded, no longer name the map directory to the caller (REST answers 503);
+  the detail stays in the log.
+- `list_candidates` builds the text of an undescribed server and the pointers
+  of other entries from the tools and servers that remain for the conversation's
+  class, and answers from one snapshot of the map and catalog.
 - The reason text of `no_match_unmapped` matches the navigator prompt: an
   undescribed server is used only when the caller offers it.
 - `list_candidates` answers `no_visible_sources` whenever `candidates` and
@@ -68,9 +74,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (up to 3) only order the list, by the word matcher over the entries the
   person may see; no embedding call is made and nothing is recorded in the
   telemetry. Tools or servers without a known limit are kept and marked
-  `class_checked: false`; the top-level `limits` (`catalog`, `none`, `invalid`) says
+  `class_checked: false`; the top-level `limits` (`catalog`, `none`, `invalid`, `stale`) says
   whether the catalog's class limits were read, absent or unusable (the
-  operator gets one warning line for an unusable catalog). An unknown
+  operator gets one warning line for an unusable catalog). `stale` means a
+  valid catalog was read and the file has since broken or gone: the last valid
+  catalog stays in use, a lowered limit in the broken file is not applied. An unknown
   `data_class` is a 422. The text budget
   keeps one note per distinct target server and clips long notes before it
   drops any.

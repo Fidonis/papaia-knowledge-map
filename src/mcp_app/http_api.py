@@ -32,6 +32,7 @@ from starlette.routing import Route
 
 from config import admin_token_problem
 from evaluation import GoldsetError, evaluate_split, load_goldset
+from mapstore.loader import MapError
 from masking import mask
 from rbac import strip_governance
 from refine import Refiner
@@ -81,6 +82,10 @@ def _handled(handler):
             return await handler(request)
         except _BodyTooLarge:
             return _bad(f"request body exceeds {MAX_BODY_BYTES} bytes", 413)
+        except MapError as exc:
+            # The detail names the map directory: it stays in the log.
+            logger.warning("knowledge map unavailable: %s", exc)
+            return _bad("the knowledge map is not available", 503)
         except UnprocessableInput as exc:
             return _bad(str(exc), 422)
         except InputError as exc:

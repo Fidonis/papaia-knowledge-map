@@ -142,7 +142,9 @@ def register_tools(mcp: FastMCP, service: MapService) -> None:
             "(up to 3, newest last) never filter; they only order the list. "
             "A server without a known class limit stays on offer for every class; "
             "its entry then says `class_checked: false` and `limits` says whether "
-            "the catalog was read (catalog), absent (none) or unusable (invalid). "
+            "the catalog was read (catalog), absent (none), unusable (invalid) or "
+            "broken since the last read with the last valid one still in use "
+            "(stale; limits may be out of date). "
             "Servers hidden from the account appear nowhere."
         ),
     )

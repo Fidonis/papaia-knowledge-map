@@ -37,14 +37,15 @@ decide.
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass, field, replace
+from datetime import datetime
 
 from papaia_kit import data_classes
 from papaia_kit.data_classes import UnknownDataClassError
 
 from auth.models import Caller
-from mapstore.loader import MapStore
+from mapstore.loader import MapStore, Snapshot
 from mapstore.models import (
     KIND_MCP,
     KIND_REFERENCE,
@@ -279,8 +280,10 @@ class Candidates:
         *,
         questions: Sequence[str] = (),
         data_class: str | None = None,
-        as_of: str,
+        format_as_of: Callable[[datetime | None], str],
     ) -> dict:
+        # One read of the map: entries, limits state and load time agree.
+        store = store.snapshot()
         roles = None if caller is None else caller.roles
         visible, acknowledged = split_by_visibility(store, caller)
         visible = sorted(visible, key=lambda s: s.id)
@@ -298,13 +301,23 @@ class Candidates:
                 excluded.append({"server_id": target, "reason": REASON_NO_ACCESS})
 
         scores = self._scores(questions, servers, visible)
-        offered: list[tuple[float, str, dict]] = []
+        plans: dict[str, tuple[list[_Tool], int]] = {}
+        blocked: set[str] = set()
         for server in servers.values():
             kept, withheld = self._tools_for(server, data_class)
             if withheld and not kept:
                 excluded.append({"server_id": server.id, "reason": REASON_CLASS_TOO_HIGH})
+                blocked.add(server.id)
+            else:
+                plans[server.id] = (kept, withheld)
+        offered: list[tuple[float, str, dict]] = []
+        for server in servers.values():
+            if server.id in blocked:
                 continue
-            entry = self._entry(server, kept, withheld, data_class, store, roles, disclosable)
+            kept, withheld = plans[server.id]
+            entry = self._entry(
+                server, kept, withheld, data_class, store, roles, disclosable, blocked
+            )
             offered.append((scores.get(server.id, 0.0), server.id, entry))
         offered.sort(key=lambda item: (-item[0], item[1]))
         excluded = sorted(
@@ -318,9 +331,9 @@ class Candidates:
             "class_checked": data_class is not None and all(e["class_checked"] for e in entries),
             # Where the tool limits come from: "catalog", "none" (no catalog
             # configured) or "invalid" (configured, but no valid version read).
-            "limits": store.limits_state(),
+            "limits": store.limits,
             "map_hash": _map_hash(visible),
-            "as_of": as_of,
+            "as_of": format_as_of(store.as_of),
         }
         if not entries and not excluded:
             result["abstention_code"] = ABSTAIN_NO_VISIBLE
@@ -405,15 +418,26 @@ class Candidates:
         tools: list[_Tool],
         withheld: int,
         data_class: str | None,
-        store: MapStore,
+        store: Snapshot,
         roles: frozenset[str] | None,
         disclosable: set[str],
+        blocked: set[str],
     ) -> dict:
-        described = server.sources
         inventory = server.inventory
         remaining = {t.name for t in tools}
+        # An entry whose recommended tools on this server are all withheld for the
+        # class no longer describes the server for this conversation.
+        described = [
+            source
+            for source in server.sources
+            if not (
+                withheld
+                and (named := _tool_names(source, server.id, roles))
+                and not remaining.intersection(named)
+            )
+        ]
         if described:
-            names = list(tools_of(server.paths))
+            names = list(tools_of(path for s in described for path in _paths(s, server.id, roles)))
         else:
             names = list(tools_of(inventory.visible_access(roles))) if inventory else []
         if tools:
@@ -423,7 +447,9 @@ class Candidates:
             "server_id": server.id,
             "source_ids": [s.id for s in described],
             "system": inventory.system if inventory is not None else server.id,
-            "text": self._text(server, store, roles, disclosable),
+            "text": self._text(
+                replace(server, sources=described), names, store, roles, disclosable, blocked
+            ),
             "key_tools": names,
             "tools": [
                 {"name": t.name, "effect": t.effect, **({"max_class": t.limit} if t.limit else {})}
@@ -440,17 +466,22 @@ class Candidates:
         return entry
 
     def _text(
-        self, server: _Server, store: MapStore, roles: frozenset[str] | None, disclosable: set[str]
+        self,
+        server: _Server,
+        names: list[str],
+        store: Snapshot,
+        roles: frozenset[str] | None,
+        disclosable: set[str],
+        blocked: set[str],
     ) -> str:
         described = server.sources
         if not described:
             inventory = server.inventory
             if inventory is None:  # pragma: no cover - a server has a source or an entry
                 return ""
-            tools = ", ".join(tools_of(inventory.visible_access(roles)))
             unit = f"{inventory.system}: {inventory.coverage}".rstrip(": ")
-            if tools:
-                unit += f". Tools: {tools}"
+            if names:
+                unit += f". Tools: {', '.join(names)}"
             unit += ". The map does not describe this server; judge it by its name and tools."
             return render_text([_clip(unit, UNIT_LIMIT * 2)], [], [], [])
 
@@ -480,7 +511,7 @@ class Candidates:
                 what = " ".join(str(note["what"]).split())
                 if not what:
                     continue
-                pointer, targets = self._pointer(note["instead"], store, roles)
+                pointer, targets = self._pointer(note["instead"], store, roles, blocked)
                 if targets == frozenset({server.id}):
                     continue  # it points back here: nothing to redirect
                 unit = what + pointer
@@ -492,18 +523,30 @@ class Candidates:
 
     @staticmethod
     def _pointer(
-        instead: str | None, store: MapStore, roles: frozenset[str] | None
+        instead: str | None, store: Snapshot, roles: frozenset[str] | None, blocked: set[str]
     ) -> tuple[str, frozenset[str]]:
         """Where to look instead, named only when the person may know the
-        target exists (the pointer is already trimmed by `visible_not_covered`)."""
+        target exists (the pointer is already trimmed by `visible_not_covered`)
+        and its servers are not left out for this conversation's class."""
         target = store.get(instead) if instead else None
         if target is None:
             return "", frozenset()
         if roles is not None and not target.visible_to(roles):
             return f" -> {target.system} (needs another role)", frozenset()
         reached = sorted(_targets(target.visible_access(roles)))
+        if reached and set(reached) <= blocked:
+            return "", frozenset()  # it lives only on servers left out for the class
+        reached = [r for r in reached if r not in blocked]
         where = f" [server: {', '.join(reached)}]" if reached else ""
         return f" -> {target.system}{where}", frozenset(reached)
+
+
+def _paths(source: Source, server_id: str, roles: frozenset[str] | None) -> list[AccessPath]:
+    return _targets(source.visible_access(roles)).get(server_id, [])
+
+
+def _tool_names(source: Source, server_id: str, roles: frozenset[str] | None) -> set[str]:
+    return {tool for path in _paths(source, server_id, roles) for tool in path.key_tools}
 
 
 def _map_hash(visible: Sequence[Source]) -> str:

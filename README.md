@@ -299,8 +299,8 @@ Response:
 - `class_checked` on an entry is true only when a class was given and the
   server has tools, all with a known limit. A valid platform catalog states
   `data_class_max` for every operation, so a tool without a limit does not
-  occur there. Three cases leave an entry unchecked, and the top-level
-  `limits` says which one applies:
+  occur there. These cases leave an entry unchecked or doubtful, and the
+  top-level `limits` says which one applies:
   - `limits: "catalog"`, a server without operations in the catalog: it has no
     tools to limit, stays on offer and is `class_checked: false`.
   - `limits: "none"`, no catalog configured (or none on disk): no limits are
@@ -310,6 +310,16 @@ Response:
     connected servers and no limits, every entry is `class_checked: false`.
     The operator sees one warning line in the log and the rule in the admin
     map view.
+  - `limits: "stale"`, a valid catalog was read, but the file has since become
+    invalid or has gone: the map keeps using the last valid catalog (dropping
+    it would be worse), so servers and limits are those of the last valid
+    version and a lowered limit in the broken file is **not** applied. Entries
+    keep `class_checked: true` for what that catalog states. A caller that
+    must act on current limits should treat `stale` like unchecked data (offer
+    nothing, or only what it considers safe) and may tell the user the map is
+    out of date; a caller that accepts the last valid state can go on. The
+    operator sees one warning line and the rule in the admin map view; the
+    answer names no path.
   An unchecked server stays on offer for every class, the highest included,
   because the platform treats an undeclared class as the highest; a caller
   that must not offer unchecked servers has to drop the entries with

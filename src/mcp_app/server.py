@@ -13,7 +13,7 @@ from starlette.responses import JSONResponse
 
 from auth.authz import AllowListSource, JwksFetcher, ServerAuthz, log_audit_row
 from config import ConfigError, Settings
-from mapstore.loader import MapStore
+from mapstore.loader import MapError, MapStore
 from routing.embedder import build_embedder
 from routing.engine import RoutingEngine
 from service import MapService
@@ -60,6 +60,9 @@ def create_service(settings: Settings, store: MapStore) -> MapService:
 def create_mcp(service: MapService) -> FastMCP:
     mcp: FastMCP = FastMCP(
         name="papaia-knowledge-map",
+        # Errors we did not raise as ToolError (a map that cannot be read names
+        # its directory) stay in the log; the caller gets a neutral message.
+        mask_error_details=True,
         instructions=(
             "Knowledge-source directory of this installation. Before "
             "answering from company systems, call find_knowledge_source with "
@@ -105,7 +108,10 @@ def create_app(settings: Settings, *, authz: ServerAuthz | None = None) -> Starl
         self_audience=settings.oidc_audience,
     )
     service = create_service(settings, store)
-    store.limits_state()  # logs one line when the configured catalog is unusable
+    try:
+        store.limits_state()  # logs one line when the configured catalog is unusable
+    except MapError as exc:
+        logger.warning("knowledge map not loaded at start: %s", exc)
     mcp = create_mcp(service)
 
     app: Starlette = mcp.http_app(path=settings.mcp_path, transport="streamable-http")
