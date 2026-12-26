@@ -1,0 +1,64 @@
+id: timesheets.hours
+kind: source
+system: Zeiterfassung
+coverage: Gebuchte Arbeitsstunden je Person und Projekt, Wochenabgabe und nicht eingereichte Wochen. Mitarbeiter sehen die eigenen Zeiten, Projektleiter die ihrer Projekte.
+topics:
+- id: time.hours
+  label: Gebuchte Stunden
+  synonyms:
+  - Stunden
+  - Arbeitszeit
+  - Stundenzettel
+  - Zeiten gebucht
+- id: time.by_project
+  label: Stunden je Projekt
+  synonyms:
+  - Ist-Stunden
+  - Aufwand
+  - Aufwand je Projekt
+  - Stunden auf Projekt
+- id: time.submission
+  label: Wochenabgabe
+  synonyms:
+  - nicht eingereichte Wochen
+  - Zeitnachweis
+  - Wochenabschluss
+not_covered:
+- what: Urlaub und Abwesenheiten
+  instead: hr.leave
+- what: Projektbudget, geplante Kapazität und Auslastung der Teams
+  instead: projects.planning
+- what: vertragliche Wochenarbeitszeit
+  instead: hr.master
+example_queries:
+- Wie viele Stunden habe ich diese Woche auf das Projekt P-2026-014 gebucht?
+- Welche Wochen habe ich noch nicht eingereicht?
+- Wie viele Stunden hat das Team bisher auf die Lagerhalle Süd gebucht?
+- Wie viele Stunden hat Herr Beispiel im März geleistet?
+- Wo buche ich Zeit auf ein Projekt?
+counter_examples:
+- Wie viel Budget ist im Projekt P-2026-014 noch übrig?
+- Wie viele Urlaubstage habe ich noch?
+required_roles:
+- staff
+on_denied: hidden
+source_of_truth_for:
+- time.hours
+data_class: personal
+access:
+- via: mcp
+  target: timesheets
+  key_tools:
+  - list_time_entries
+  - summarize_hours_by_project
+  - summarize_hours_by_person
+  - list_unsubmitted_weeks
+  action_tools:
+  - create_time_entry
+  - update_time_entry
+  best_for: Ist-Stunden nach Person oder Projekt summieren, Zeiten buchen
+  freshness: live
+  data_class: personal
+content_hash: sha256:02c98225cd1d01941081c68bd10e2056589c5951358c9c1b2008d1c3d791a8e1
+generated_at: '2026-12-01T02:00:00Z'
+valid_until: '2030-01-01T00:00:00Z'

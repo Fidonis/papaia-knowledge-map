@@ -133,6 +133,29 @@ def register_tools(mcp: FastMCP, service: MapService) -> None:
     @mcp.tool(
         annotations=_READ_ONLY,
         description=(
+            "The tool servers this account may be offered for a conversation, "
+            "with the text a model reads to choose among them (coverage, topics, "
+            "what each is NOT for and where to look instead, example questions), "
+            "plus `excluded` servers with their reason: `class_too_high` (the "
+            "conversation's `data_class` exceeds what the server may receive) or "
+            "`no_access` (role missing). Offer only `candidates`. `questions` "
+            "(up to 3, newest last) never filter; they only order the list. "
+            "A server without a known class limit stays on offer for every class; "
+            "its entry then says `class_checked: false` and `limits` says whether "
+            "the catalog was read (catalog), absent (none), unusable (invalid) or "
+            "broken since the last read with the last valid one still in use "
+            "(stale; limits may be out of date). "
+            "Servers hidden from the account appear nowhere."
+        ),
+    )
+    async def list_candidates(
+        questions: list[str] | None = None, data_class: str | None = None
+    ) -> dict:
+        return _checked(lambda: service.candidates(_viewer(), questions, data_class))
+
+    @mcp.tool(
+        annotations=_READ_ONLY,
+        description=(
             "Compact index of all knowledge sources and agents this account "
             "may use: system, one-line coverage, topics, access path types "
             "and the most important not-covered hint. Cheap; suited for "

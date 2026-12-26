@@ -4,8 +4,9 @@ Shape of the decision, in order:
 
 1. Deterministic RBAC trimming happened before this module is called — the
    engine only ever sees sources the caller may know about.
-2. One centroid per source over its enriched routing text (plain
-   concatenation), scored by cosine against the embedded need.
+2. A score per source from a `Scorer`: embedding cosine against one centroid
+   per source when an embedding endpoint is configured, otherwise the word
+   matcher over the structured fields of the source (no model needed).
 3. Negative knowledge: a need that matches a source's `not_covered` terms
    demotes that source and boosts the declared `instead` target. Thematically
    adjacent-but-wrong sources are the dominant real-world failure mode, and
@@ -28,13 +29,13 @@ from dataclasses import dataclass, field
 import httpx
 
 from mapstore.loader import MapStore
-from mapstore.models import Source
+from mapstore.models import KIND_AGENT, KIND_MCP, KIND_REFERENCE, KIND_SOURCE, Source
 
-from .embedder import Embedder, LexicalEmbedder
+from .embedder import Embedder
+from .scoring import EmbeddingScorer, Scorer, WordScorer
+from .words import Term, has_close_match, terms
 
 logger = logging.getLogger(__name__)
-
-_TOKEN_RE = re.compile(r"[\wäöüß]+", re.IGNORECASE | re.UNICODE)
 
 # Score adjustments for negative-knowledge hits. Multiplicative demotion keeps
 # the demoted source in the list (it may still be right), the additive boost
@@ -69,55 +70,93 @@ class RoutingResult:
     # service layer refines no_match into no_match_unmapped when connected
     # servers exist that no source declares.
     abstention_code: str | None = None
+    # How this request was ranked: "embedding" or "lexical" (the word matcher
+    # alone: no endpoint configured, or the endpoint failed, see `degraded`).
+    mode: str = "embedding"
     # True when the embedding backend failed and this request was ranked by
-    # the lexical fallback: callers must know the scores are coarse, or an
+    # the word matcher alone: callers must know the scores are coarse, or an
     # outage turns into fleet-wide confident wrong answers.
     degraded: bool = False
 
 
-def _tokens(text: str) -> set[str]:
+_TOKEN_RE = re.compile(r"[\wäöüß]+", re.IGNORECASE | re.UNICODE)
+
+
+def _legacy_tokens(text: str) -> set[str]:
     return {t for t in _TOKEN_RE.findall(text.lower()) if len(t) > 2}
 
 
-def _overlap(need_tokens: set[str], phrase: str) -> bool:
-    phrase_tokens = _tokens(phrase)
+def _legacy_overlap(need_tokens: set[str], phrase: str) -> bool:
+    """Plain-token overlap of 0.4.0, kept for requests an embedder ranked."""
+    phrase_tokens = _legacy_tokens(phrase)
     if not phrase_tokens:
         return False
     return len(need_tokens & phrase_tokens) / len(phrase_tokens) >= 0.5
+
+
+def _overlap(need_terms: list[Term], phrase: str) -> bool:
+    """Do at least half of the content words of `phrase` occur in the need?
+
+    Words are compared after the matcher's normalisation, so a note declared
+    as "Rechnung" fires on a need that says "Rechnungen"."""
+    phrase_terms = terms(phrase)
+    if not phrase_terms:
+        return False
+    hits = sum(1 for term in phrase_terms if has_close_match(need_terms, term))
+    return hits / len(phrase_terms) >= 0.5
 
 
 class RoutingEngine:
     def __init__(
         self,
         store: MapStore,
-        embedder: Embedder,
+        embedder: Embedder | None,
         *,
         abstention_threshold: float,
         ambiguity_margin: float,
         lexical_abstention_threshold: float | None = None,
     ) -> None:
+        """`embedder` is None on installations without an embedding model: the
+        word matcher then ranks alone and `lexical_abstention_threshold` is the
+        floor (it defaults to `abstention_threshold`).
+
+        With an embedder, scores, floor, grades, ambiguity and the matching of
+        negative knowledge are exactly those of 0.4.0 (the plain-token overlap
+        of `_legacy_overlap`). A request on which the embedder fails is ranked
+        by the word matcher alone with the lexical floor, matches negative
+        knowledge by the matcher's normalisation, and is marked degraded."""
         self._store = store
-        self._embedder = embedder
         self._abstention_threshold = abstention_threshold
         self._ambiguity_margin = ambiguity_margin
-        # The lexical fallback scores in a different space than the dense
+        # The word matcher scores in a different space than the dense
         # embedder, so an abstention floor calibrated against embeddings
-        # would abstain on nearly everything during an outage.
+        # would abstain on nearly everything without one.
         self._lexical_abstention_threshold = (
             abstention_threshold
             if lexical_abstention_threshold is None
             else lexical_abstention_threshold
         )
-        # Centroids are cached per (id, content identity): a rendered map only
-        # changes when the renderer rewrites it, so re-embedding per request
-        # would be pure waste.
-        self._centroids: dict[tuple[str, str], list[float]] = {}
-        # Fallback scorer for requests where the embedding endpoint fails:
-        # routing keeps answering (weaker, logged) instead of erroring out.
-        # Its centroids live in a separate cache — the two vector spaces have
-        # different dimensions and must never be dotted against each other.
-        self._lexical = LexicalEmbedder()
-        self._lexical_centroids: dict[tuple[str, str], list[float]] = {}
+        self._words: Scorer = WordScorer(population=self._population)
+        self._primary: Scorer = self._words if embedder is None else EmbeddingScorer(embedder)
+        self._has_embedder = embedder is not None
+
+    @property
+    def mode(self) -> str:
+        """How requests are ranked while the embedder works: "embedding", or
+        "lexical" on an installation without an embedding endpoint."""
+        return "embedding" if self._has_embedder else "lexical"
+
+    def _population(self, ranked: list[Source]) -> list[Source]:
+        """The sources over which word rarity is counted: everything of the same
+        kind the map holds, not only what this caller may see. Agents are ranked
+        apart from the entries, so they are counted among themselves."""
+        if any(s.kind == KIND_AGENT for s in ranked):
+            return [s for s in self._store.sources.values() if s.kind == KIND_AGENT]
+        return [
+            s
+            for s in self._store.sources.values()
+            if s.kind in (KIND_SOURCE, KIND_REFERENCE) or (s.kind == KIND_MCP and s.undeclared)
+        ]
 
     async def rank(
         self,
@@ -126,11 +165,14 @@ class RoutingEngine:
         *,
         k: int,
         ephemeral: frozenset[str] = frozenset(),
+        exclude: frozenset[str] = frozenset(),
     ) -> RoutingResult:
         """Rank `sources` for `need`. Sources whose id is in `ephemeral` (an
         administrator's unsaved draft) are scored without caching their
         centroid: a draft changes with every keystroke and must not fill the
-        cache that serves the rendered map."""
+        cache that serves the rendered map. `exclude` names saved entries that a
+        draft replaces: they stay out of the word rarity, so a preview scores
+        like the saved entry would."""
         if not sources:
             return RoutingResult(
                 ranked=[],
@@ -138,28 +180,39 @@ class RoutingEngine:
                 abstention_reason="no sources are visible to this caller",
                 ambiguous=[],
                 abstention_code="no_visible_sources",
+                mode=self.mode,
             )
 
         k = max(1, k)
         degraded = False
+        mode = self.mode
         try:
-            scores = await self._scores(
-                need, sources, self._embedder, self._centroids, ephemeral
-            )
+            scores = await self._primary.scores(need, sources, ephemeral, exclude)
         except (httpx.HTTPError, KeyError, ValueError, TypeError) as exc:
             logger.warning(
-                "embedding backend failed (%s); routing this request with the "
-                "lexical fallback",
+                "embedding backend failed (%s); routing this request with the word matcher alone",
                 exc,
             )
             degraded = True
-            scores = await self._scores(
-                need, sources, self._lexical, self._lexical_centroids, ephemeral
-            )
+            mode = "lexical"
+            scores = await self._words.scores(need, sources, ephemeral, exclude)
         floor = (
-            self._lexical_abstention_threshold if degraded else self._abstention_threshold
+            self._abstention_threshold
+            if self._has_embedder and not degraded
+            else self._lexical_abstention_threshold
         )
-        need_tokens = _tokens(need)
+        if self._has_embedder and not degraded:
+            legacy_tokens = _legacy_tokens(need)
+
+            def overlaps(phrase: str) -> bool:
+                return _legacy_overlap(legacy_tokens, phrase)
+
+        else:
+            need_terms = terms(need)
+
+            def overlaps(phrase: str) -> bool:
+                return _overlap(need_terms, phrase)
+
         by_id = {source.id: source for source in sources}
         entries = {
             source.id: RankedSource(source=source, score=scores[source.id])
@@ -169,7 +222,7 @@ class RoutingEngine:
         # Negative knowledge: demote declared non-coverage, boost the target.
         for source in sources:
             for item in source.not_covered:
-                if not _overlap(need_tokens, item.what):
+                if not overlaps(item.what):
                     continue
                 entry = entries[source.id]
                 # Demotion shrinks a positive score and sinks a negative one —
@@ -197,7 +250,7 @@ class RoutingEngine:
         # author-declared "must NOT land here" query demotes the source.
         for source in sources:
             for example in source.counter_examples:
-                if not _overlap(need_tokens, example):
+                if not overlaps(example):
                     continue
                 entry = entries[source.id]
                 if entry.score >= 0:
@@ -225,6 +278,7 @@ class RoutingEngine:
                 ),
                 ambiguous=[],
                 degraded=degraded,
+                mode=mode,
                 abstention_code="no_match",
             )
 
@@ -244,34 +298,8 @@ class RoutingEngine:
             abstention_reason=None,
             ambiguous=ambiguous,
             degraded=degraded,
+            mode=mode,
         )
-
-    async def _scores(
-        self,
-        need: str,
-        sources: list[Source],
-        embedder: Embedder,
-        centroids: dict[tuple[str, str], list[float]],
-        ephemeral: frozenset[str] = frozenset(),
-    ) -> dict[str, float]:
-        # Drafts are looked up in a per-call copy, so they never enter the cache.
-        local = dict(centroids) if ephemeral else centroids
-        missing = [s for s in sources if (s.id, self._identity(s)) not in local]
-        if missing:
-            vectors = await embedder.embed([s.routing_text() for s in missing])
-            for source, vector in zip(missing, vectors, strict=True):
-                local[(source.id, self._identity(source))] = vector
-                if source.id not in ephemeral:
-                    centroids[(source.id, self._identity(source))] = vector
-        need_vector = (await embedder.embed([need]))[0]
-        return {
-            s.id: _dot(need_vector, local[(s.id, self._identity(s))])
-            for s in sources
-        }
-
-    @staticmethod
-    def _identity(source: Source) -> str:
-        return source.content_hash or source.routing_text()[:256]
 
     def _grade(self, ranked: list[RankedSource]) -> None:
         top_score = ranked[0].score
@@ -315,7 +343,3 @@ class RoutingEngine:
     @staticmethod
     def _shared_topics(a: Source, b: Source) -> set[str]:
         return {t.id for t in a.topics} & {t.id for t in b.topics}
-
-
-def _dot(a: list[float], b: list[float]) -> float:
-    return sum(x * y for x, y in zip(a, b, strict=True))

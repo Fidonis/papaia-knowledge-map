@@ -38,7 +38,7 @@
         },
         {
           "name": "KM_EMBEDDING_API_URL",
-          "description": "OpenAI-compatible embeddings base URL; unset falls back to a lexical scorer",
+          "description": "OpenAI-compatible embeddings base URL; unset ranks by a word matcher",
           "format": "string",
           "isRequired": false
         },

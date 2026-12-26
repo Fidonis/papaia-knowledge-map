@@ -1,0 +1,64 @@
+id: knowledge.expert-reports
+kind: source
+system: Gutachten und Prüfberichte (Dokumentensammlung)
+coverage: 'Dokumentensammlung expert-reports: technische Gutachten von Sachverständigen, Prüfberichte und Prüfzeugnisse (Statik, Schweißnahtprüfung, Lärm, Konformität nach Maschinenrichtlinie, Risikobeurteilungen).'
+topics:
+- id: tech.reports
+  label: Gutachten
+  synonyms:
+  - Gutachten
+  - Sachverständiger
+  - Expertise
+  - statisches Gutachten
+- id: tech.tests
+  label: Prüfberichte
+  synonyms:
+  - Prüfbericht
+  - Prüfzeugnis
+  - Abnahmeprüfung
+  - TÜV
+  - Schweißnahtprüfung
+- id: tech.safety
+  label: Konformität und Sicherheit
+  synonyms:
+  - CE
+  - Konformitätserklärung
+  - Maschinenrichtlinie
+  - Risikobeurteilung
+not_covered:
+- what: Inbetriebnahme-, Abnahme- und Baustellenprotokolle einzelner Projekte
+  instead: projectfiles.projects
+- what: Verträge
+  instead: knowledge.contracts
+- what: interne Qualitätsverfahren und Audits
+  instead: wiki.main
+example_queries:
+- Gibt es ein Statikgutachten für die Lagerhalle Süd?
+- Was hat die Schweißnahtprüfung bei der Förderstrecke ergeben?
+- Wo finde ich die Risikobeurteilung für die Abfüllanlage?
+- Welche Lärmmessung liegt für Werk 1 vor?
+- Haben wir eine Konformitätserklärung für das Modell VX-200?
+counter_examples:
+- Wo liegt das Abnahmeprotokoll von Projekt P-2026-009?
+- Was steht im Wartungsvertrag zur Haftung?
+required_roles:
+- staff
+on_denied: hidden
+source_of_truth_for:
+- tech.reports
+- tech.tests
+data_class: internal
+access:
+- via: rag
+  target: knowledge
+  collection: expert-reports
+  key_tools:
+  - search_collections
+  - get_passage
+  - get_document_metadata
+  best_for: inhaltliche Suche in Gutachten und Prüfberichten
+  freshness: wöchentlicher Import
+  data_class: internal
+content_hash: sha256:8488206518037f28eacc9185d131abb9c932b92d0cd12fdfd71f5200304fed45
+generated_at: '2026-12-01T02:00:00Z'
+valid_until: '2030-01-01T00:00:00Z'

@@ -22,7 +22,9 @@ Rules:
   logged: a tool the catalog does not describe has an unknown effect and the
   highest data class, so the map never recommends it.
 * An inventoried server inherits the roles of the declared entries that reach
-  it, so a server behind a hidden source does not reveal that source. An
+  it, so a server behind a hidden source does not reveal that source. A path
+  is visible when the entry and the path are: a person sees the server over a
+  path only if they satisfy the entry's roles and the path's roles. An
   undeclared server reaches nothing declared and stays open.
 * The catalog's own entry of this server (its audience) is not inventoried.
 * Only names, descriptions, operation names with effect and data class, and
@@ -93,32 +95,39 @@ def _declared_entries(sources: Mapping[str, Source]) -> list[Source]:
     return [s for s in sources.values() if s.kind != KIND_MCP]
 
 
-def _reached_by(server_id: str, sources: list[Source]) -> list[tuple[Source, tuple[str, ...]]]:
-    """Declared entries reaching a catalog entry, with the roles that see it
-    over that way: a source with the catalog id reaches it as a whole; a path
-    naming the id reaches it with the path's roles, else the entry's."""
-    grants: list[tuple[Source, tuple[str, ...]]] = []
+def _reached_by(
+    server_id: str, sources: list[Source]
+) -> list[tuple[Source, tuple[tuple[str, ...], ...]]]:
+    """Declared entries reaching a catalog entry, with the role sets a person
+    must satisfy to see the server over that way. A path is visible when the
+    entry and the path are: a source with the catalog id reaches it as a whole
+    (the entry's roles); a path naming the id needs the entry's roles and the
+    path's own, both."""
+    grants: list[tuple[Source, tuple[tuple[str, ...], ...]]] = []
     for source in sources:
         if source.kind not in (KIND_SOURCE, KIND_REFERENCE):
             continue
         if source.id == server_id:
-            grants.append((source, source.required_roles))
+            grants.append((source, (source.required_roles,) if source.required_roles else ()))
             continue
         for path in source.access:
             if path.via in _PATH_VIAS and path.target == server_id:
-                grants.append((source, path.required_roles or source.required_roles))
+                sets = tuple(r for r in (source.required_roles, path.required_roles) if r)
+                grants.append((source, sets))
     return grants
 
 
-def _union_roles(grants: list[tuple[Source, tuple[str, ...]]]) -> tuple[str, ...]:
-    """Visible to everyone who may see any grant; one open grant opens it."""
-    if not grants or any(not roles for _, roles in grants):
+def _union_roles(grants: list[tuple[Source, tuple[tuple[str, ...], ...]]]) -> tuple[str, ...]:
+    """Display roles: every role name of any grant; empty when one grant is open."""
+    if not grants or any(not sets for _, sets in grants):
         return ()
-    return tuple(sorted({role for _, roles in grants for role in roles}))
+    return tuple(sorted({role for _, sets in grants for role_set in sets for role in role_set}))
 
 
 def _inventory_entry(
-    entry: Entry, grants: list[tuple[Source, tuple[str, ...]]], generated_at: datetime | None
+    entry: Entry,
+    grants: list[tuple[Source, tuple[tuple[str, ...], ...]]],
+    generated_at: datetime | None,
 ) -> Source:
     operations = _tool_operations(entry)
     lookup = tuple(str(op["name"]) for op in operations if op.get("effect") in _LOOKUP_EFFECTS)
@@ -156,6 +165,9 @@ def _inventory_entry(
     required_roles = _union_roles(grants)
     if required_roles:
         raw["required_roles"] = list(required_roles)
+    role_grants = (
+        tuple(sets for _, sets in grants) if required_roles else ()
+    )
     return Source(
         id=inventory_id(entry.id),
         system=system,
@@ -163,6 +175,7 @@ def _inventory_entry(
         coverage=coverage,
         access=access,
         required_roles=required_roles,
+        role_grants=role_grants,
         on_denied=on_denied,
         undeclared=not grants,
         content_hash=entry.content_hash,

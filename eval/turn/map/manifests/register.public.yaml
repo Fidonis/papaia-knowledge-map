@@ -1,0 +1,63 @@
+id: register.public
+kind: source
+system: Handelsregister
+coverage: 'Öffentliche Registerauszüge zu Firmen, auch der eigenen: Rechtsform, Sitz, Geschäftsführer und Prokuristen, Gesellschafter, Stammkapital, Bekanntmachungen. Nur öffentlich zugängliche Angaben.'
+topics:
+- id: reg.company
+  label: Firmendaten
+  synonyms:
+  - Firma
+  - Sitz
+  - Rechtsform
+  - HRB-Nummer
+  - Registerauszug
+- id: reg.officers
+  label: Vertretungsberechtigte
+  synonyms:
+  - Geschäftsführer
+  - Prokurist
+  - wer vertritt die Firma
+- id: reg.capital
+  label: Kapital und Gesellschafter
+  synonyms:
+  - Stammkapital
+  - Gesellschafter
+  - Anteile öffentlich
+not_covered:
+- what: Ansprechpartner und Kontakte bei der Firma
+  instead: crm.customers
+- what: Urschriften der Gesellschafterurkunden
+  instead: reference.notary-safe
+- what: Verträge mit der Firma
+  instead: knowledge.contracts
+example_queries:
+- Wer ist Geschäftsführer der Testwerk AG?
+- Wie hoch ist das Stammkapital der Beispielbrauerei GmbH?
+- Wo hat Nordlicht Verpackung ihren Sitz?
+- Wer sind die Gesellschafter der Muster Metallbau GmbH?
+- Gab es neue Bekanntmachungen zu Stahlhandel Test?
+counter_examples:
+- Wer ist unser Ansprechpartner bei Testwerk?
+- Wo liegt unser eigener Gesellschaftsvertrag im Original?
+required_roles:
+- staff
+on_denied: hidden
+source_of_truth_for:
+- reg.company
+- reg.officers
+data_class: public
+access:
+- via: mcp
+  target: register
+  key_tools:
+  - search_companies
+  - get_register_extract
+  - list_officers
+  - get_shareholders
+  - list_publications
+  best_for: öffentliche Firmendaten nach Firmenname
+  freshness: live
+  data_class: public
+content_hash: sha256:f8ea4a0275f92b75194b64ff92a68f91e2e66028da8cd2cc48a1f6ac7fe30a90
+generated_at: '2026-12-01T02:00:00Z'
+valid_until: '2030-01-01T00:00:00Z'

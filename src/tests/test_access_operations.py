@@ -42,6 +42,7 @@ TOOLS = {
     "find_agent",
     "describe_source",
     "list_topics",
+    "list_candidates",
     "report_outcome",
     "describe_access",
     "check_access",
@@ -251,7 +252,7 @@ class Session:
         return _message(self.post("tools/call", params, cid))
 
 
-def test_tools_list_reports_exactly_the_eight_tools(client, issuer):
+def test_tools_list_reports_exactly_the_nine_tools(client, issuer):
     session = Session(client, issuer.token(azp=STUDIO, roles=["staff"]))
     tools = {t["name"]: t for t in _message(session.post("tools/list", {}))["result"]["tools"]}
     assert set(tools) == TOOLS
@@ -267,6 +268,24 @@ def test_describe_access_over_mcp_answers_its_shape_only(client, issuer):
     answer = result["structuredContent"]
     assert set(answer) == {"scopes", "as_of"}
     assert answer["scopes"][0]["ids_or_pattern"] == ["agent.offers", "wiki.main"]
+
+
+def test_list_candidates_over_mcp_is_trimmed_and_checks_the_class(client, issuer):
+    session = Session(client, issuer.token(azp=STUDIO, roles=["staff"]))
+    result = session.call("list_candidates", {"questions": ["escalation procedure"]})["result"]
+    assert result["isError"] is False
+    answer = result["structuredContent"]
+    assert answer["class_checked"] is False
+    assert "erp" not in [c["server_id"] for c in answer["candidates"]]
+    bad = session.call("list_candidates", {"data_class": "secret"})["result"]
+    assert bad["isError"] is True
+
+
+def test_list_candidates_over_mcp_refuses_an_unknown_class_label(client, issuer):
+    session = Session(client, issuer.token(azp=STUDIO, roles=["staff"]))
+    result = session.call("list_candidates", {"data_class": "secret"})["result"]
+    assert result["isError"] is True
+    assert "data_class" in result["content"][0]["text"]
 
 
 def test_check_access_over_mcp_answers_in_the_asked_order(client, issuer):
@@ -363,3 +382,33 @@ def test_a_refused_field_name_cannot_forge_a_log_line(client, issuer, caplog):
         session.call("describe_access", {"x\nINFO forged": 1, "y" * 5000: 1})
     (record,) = [r for r in caplog.records if r.name == "mcp_app.guard"]
     assert "\n" not in record.getMessage() and len(record.getMessage()) < 300
+
+
+@pytest.fixture
+def client_without_map(tmp_path, issuer: FakeIssuer):
+    allowlist = tmp_path / "azp-allowlist.json"
+    allowlist.write_text(
+        json.dumps({"version": 1, "audiences": {AUDIENCE: {CHAT: ["read"], STUDIO: ["read"]}}}),
+        encoding="utf-8",
+    )
+    settings = replace(
+        Settings(
+            oidc_issuer_url=ISSUER, oidc_audience=AUDIENCE, authz_allowlist_file=str(allowlist)
+        ),
+        map_dir=str(tmp_path / "no-such-map-dir"),
+    )
+    authz = build_authz(settings, jwks=JwksFetcher(ISSUER, transport=issuer.transport()))
+    with TestClient(create_app(settings, authz=authz)) as test_client:
+        yield test_client
+
+
+def test_a_map_that_was_never_loaded_does_not_name_its_directory(client_without_map, issuer):
+    session = Session(client_without_map, issuer.token(azp=STUDIO, roles=["staff"]))
+    for tool in ("list_topics", "list_candidates", "describe_access"):
+        message = session.call(tool, {})
+        assert "no-such-map-dir" not in json.dumps(message), tool
+    rest = client_without_map.get(
+        "/api/v1/topics", headers={"Authorization": f"Bearer {issuer.token(azp=CHAT, roles=['staff'])}"}
+    )
+    assert rest.status_code == 503
+    assert "no-such-map-dir" not in rest.text

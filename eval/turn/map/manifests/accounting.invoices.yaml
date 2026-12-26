@@ -1,0 +1,83 @@
+id: accounting.invoices
+kind: source
+system: Buchhaltung (Rechnungen und Zahlungen)
+coverage: Ausgangs- und Eingangsrechnungen, Zahlungseingänge, offene Posten, Mahnungen, Kostenstellen und Salden seit der Umstellung auf die digitale Buchhaltung 2019. Hier steht, was abgerechnet und bezahlt wurde, nicht, was angeboten wurde.
+topics:
+- id: fin.invoices
+  label: Rechnungen
+  synonyms:
+  - Rechnung
+  - Faktura
+  - Rechnungsnummer
+  - Rechnungsbetrag
+  - Eingangsrechnung
+- id: fin.open_items
+  label: Offene Posten und Mahnungen
+  synonyms:
+  - OP-Liste
+  - überfällig
+  - Zahlungsziel
+  - Mahnung
+  - Mahnstufe
+- id: fin.payments
+  label: Zahlungen
+  synonyms:
+  - Zahlungseingang
+  - bezahlt
+  - Überweisung
+  - Skonto
+- id: fin.costcenters
+  label: Kostenstellen und Salden
+  synonyms:
+  - Kostenstelle
+  - Saldo
+  - Kontostand
+  - Kostenträger
+not_covered:
+- what: Angebote und Verkaufschancen
+  instead: crm.offers
+- what: Rechnungen und Belege vor 2019 (nur auf Papier)
+  instead: reference.paper-archive
+- what: Projektbudget und Plan-Ist-Vergleich
+  instead: projects.planning
+- what: Gehaltsabrechnungen
+  instead: knowledge.personnel-files
+- what: Kontaktdaten des Kunden
+  instead: crm.customers
+example_queries:
+- Hat die Beispielbrauerei unsere Rechnung vom März bezahlt?
+- Welche Kunden sind mit Zahlungen überfällig?
+- Wie hoch sind die offenen Posten bei Muster Metallbau?
+- Auf welcher Kostenstelle wurde die Lieferantenrechnung von Stahlhandel Test gebucht?
+- Wann ist die Zahlung für Rechnung R-2026-1187 eingegangen?
+counter_examples:
+- Welche Angebote sind bei der Beispielbrauerei noch offen?
+- Wo liegt die Rechnung von 2014 für die Anlage in Beispielstadt?
+required_roles:
+- finance
+- management
+on_denied: acknowledge
+source_of_truth_for:
+- fin.invoices
+- fin.payments
+- fin.open_items
+data_class: confidential
+access:
+- via: mcp
+  target: accounting
+  key_tools:
+  - list_invoices
+  - get_invoice
+  - list_open_items
+  - list_payments
+  - list_cost_centers
+  - get_balance
+  action_tools:
+  - create_invoice
+  - create_dunning_letter
+  best_for: Rechnungen, Zahlungen und offene Posten nach Kunde oder Zeitraum
+  freshness: live
+  data_class: confidential
+content_hash: sha256:09cd843c612bafefcb70e35e9e4e706ef59092f11f724d6a89c93698693a6cbf
+generated_at: '2026-12-01T02:00:00Z'
+valid_until: '2030-01-01T00:00:00Z'

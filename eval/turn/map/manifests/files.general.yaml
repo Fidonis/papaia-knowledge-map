@@ -1,0 +1,71 @@
+id: files.general
+kind: source
+system: Allgemeine Dateiablage
+coverage: 'Die allgemeine Dateiablage der Firma: Dokumentvorlagen und Formulare (Briefkopf, Reisekostenabrechnung, Urlaubsformular), Firmenpräsentationen, Broschüren, Datenblätter, Logos und Schulungsunterlagen. Keine projektbezogenen Dokumente.'
+topics:
+- id: docs.templates
+  label: Vorlagen und Formulare
+  synonyms:
+  - Vorlage
+  - Formular
+  - Briefkopf
+  - Muster
+  - Reisekostenformular
+- id: docs.marketing
+  label: Präsentationen und Marketingmaterial
+  synonyms:
+  - Firmenpräsentation
+  - Broschüre
+  - Logo
+  - Produktdatenblatt
+  - Messeflyer
+- id: docs.training
+  label: Schulungsunterlagen
+  synonyms:
+  - Schulung
+  - Unterweisung
+  - Folien
+  - Arbeitssicherheit Unterweisung
+not_covered:
+- what: Zeichnungen, Pflichtenhefte und Protokolle einzelner Projekte
+  instead: projectfiles.projects
+- what: die Regelung selbst (zum Beispiel die Reiserichtlinie)
+  instead: wiki.main
+- what: Verträge
+  instead: knowledge.contracts
+- what: Gutachten und Prüfberichte
+  instead: knowledge.expert-reports
+example_queries:
+- Wo finde ich die Vorlage für die Reisekostenabrechnung?
+- Ich brauche die aktuelle Firmenpräsentation als PowerPoint.
+- Gibt es einen Briefkopf als Word-Vorlage?
+- Wo liegt das Logo in hoher Auflösung?
+- Welche Unterlagen gibt es zur Brandschutzunterweisung?
+counter_examples:
+- Wo liegt die Zeichnung der Abfüllanlage für Projekt P-2026-014?
+- Wie viele Tage Dienstreise darf ich beantragen?
+required_roles:
+- staff
+on_denied: hidden
+source_of_truth_for:
+- docs.templates
+data_class: internal
+access:
+- via: mcp
+  target: files
+  key_tools:
+  - search_files
+  - list_folder
+  - read_file
+  - list_versions
+  action_tools:
+  - upload_file
+  - move_file
+  - share_file
+  - create_folder
+  best_for: Dateien nach Name oder Ordner finden, Vorlagen herunterladen
+  freshness: live
+  data_class: internal
+content_hash: sha256:0d0ae40fcf9c0815d7ee31806b9ddc2869e0aefce1b3b41cfdf6ff081f4ea52d
+generated_at: '2026-12-01T02:00:00Z'
+valid_until: '2030-01-01T00:00:00Z'

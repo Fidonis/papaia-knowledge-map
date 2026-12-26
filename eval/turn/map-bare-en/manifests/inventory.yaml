@@ -1,0 +1,22 @@
+id: inventory
+kind: mcp
+system: Stock and orders
+coverage: Articles, stock levels, suppliers, purchase orders and delivery dates
+undeclared: true
+access:
+- via: mcp
+  target: inventory
+  key_tools:
+  - search_articles
+  - get_stock
+  - list_suppliers
+  - create_purchase_order
+  - list_purchase_orders
+  - get_delivery_status
+  - reserve_stock
+  - list_low_stock
+  data_class: internal
+data_class: internal
+content_hash: sha256:80fb179b7a016c5d692b4d0ffc641788e641d0bd8fa6ff4d8617277075988894
+generated_at: '2026-12-01T02:00:00Z'
+valid_until: '2030-01-01T00:00:00Z'

@@ -189,6 +189,11 @@ class Source:
     counter_examples: tuple[str, ...] = ()
     access: tuple[AccessPath, ...] = ()
     required_roles: tuple[str, ...] = ()
+    # Inventoried servers only: one entry per declared entry that reaches the
+    # server, each a tuple of role sets that must ALL be satisfied (the entry's
+    # and the path's). The server is visible when any one of them is.
+    # `required_roles` then holds the union of the names, for display.
+    role_grants: tuple[tuple[tuple[str, ...], ...], ...] = ()
     on_denied: str = ON_DENIED_HIDDEN
     source_of_truth_for: tuple[str, ...] = ()
     depends_on: tuple[str, ...] = ()
@@ -230,6 +235,11 @@ class Source:
         return (now or datetime.now(UTC)) > self.valid_until
 
     def visible_to(self, roles: frozenset[str]) -> bool:
+        if self.role_grants:
+            return any(
+                all(roles.intersection(role_set) for role_set in grant)
+                for grant in self.role_grants
+            )
         if not self.required_roles:
             return True
         return bool(roles.intersection(self.required_roles))

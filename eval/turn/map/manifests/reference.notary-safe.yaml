@@ -1,0 +1,49 @@
+id: reference.notary-safe
+kind: reference
+system: Verwahrfach beim Notariat
+coverage: 'Verwahrfach beim Notariat: Urschriften des Gesellschaftsvertrags, Geschäftsanteilsabtretungen, Handelsregisteranmeldungen und Vollmachten. Kein Werkzeug erreicht es; Kopien einzelner Verträge liegen in der Dokumentensammlung contracts.'
+topics:
+- id: archive.originals
+  label: Urschriften der Gesellschafterurkunden
+  synonyms:
+  - Gesellschaftsvertrag Original
+  - Urkunde
+  - Geschäftsanteilsabtretung
+  - notarielle Urkunde
+  - Urschrift
+- id: archive.powers
+  label: Vollmachten
+  synonyms:
+  - Vollmacht
+  - Handelsregisteranmeldung
+  - Notar
+not_covered:
+- what: Kopien von Verträgen
+  instead: knowledge.contracts
+- what: öffentlich einsehbare Registerdaten
+  instead: register.public
+example_queries:
+- Wo liegt die Urschrift unseres Gesellschaftsvertrags?
+- Wo sind die notariellen Urkunden zur Anteilsabtretung aufbewahrt?
+- Wer darf an das Verwahrfach beim Notar?
+- Wo finde ich die Vollmacht für die Handelsregisteranmeldung im Original?
+counter_examples:
+- Was steht im Gesellschaftsvertrag zur Kündigung?
+- Wer ist Geschäftsführer unserer Firma laut Register?
+required_roles:
+- management
+- legal
+on_denied: hidden
+source_of_truth_for:
+- archive.originals
+data_class: professional_secret
+access:
+- via: none
+  location: Notariat Beispiel und Partner, Hauptstraße 3, Beispielstadt, Verwahrfach 47; Zugang nur mit Vollmacht der Geschäftsführung
+  note: Kein Werkzeug erreicht dieses Fach. Den Ort nennen und nichts aufrufen.
+  best_for: Originale nur nach Rücksprache mit der Geschäftsführung
+  freshness: Papier, beim Notar verwahrt
+  data_class: professional_secret
+content_hash: sha256:b3746988a540d50b7f0fb5a34b052f9c477ebbc57f5299278cf44fb9e23c9bfb
+generated_at: '2026-12-01T02:00:00Z'
+valid_until: '2030-01-01T00:00:00Z'

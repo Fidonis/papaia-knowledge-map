@@ -15,6 +15,85 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   without the `papaia-` prefix is read. Before, the reader refused such a
   catalog as a whole, and the map kept the last valid inventory, or none on the
   first start. Widgets are not part of the map.
+- Errors of the MCP tools that are not input errors, and a map that was never
+  loaded, no longer name the map directory to the caller (REST answers 503);
+  the detail stays in the log.
+- `list_candidates` builds the text of an undescribed server and the pointers
+  of other entries from the tools and servers that remain for the conversation's
+  class, and answers from one snapshot of the map and catalog.
+- The reason text of `no_match_unmapped` matches the navigator prompt: an
+  undescribed server is used only when the caller offers it.
+- `list_candidates` answers `no_visible_sources` whenever `candidates` and
+  `excluded` are both empty.
+- A path of an inventoried server is visible when the entry and the path are:
+  a person sees the server over a path only if they satisfy the roles of the
+  entry and of the path (before, the path's roles replaced the entry's). This
+  applies to `describe_source` and `list_topics` as well.
+- The startup log and the admin settings report what actually ranks (`lexical`
+  under `KM_RANKING=lexical`, also with an endpoint set).
+- The navigator prompt no longer describes the `handling` label as a note for
+  the user only and no longer tells the model to try undescribed servers
+  first: they are used only when the caller offers them, and last. It points
+  the model to `list_candidates` for which servers a conversation may use.
+- **Migration:** without an embedding endpoint the relevance floor is now
+  `KM_LEXICAL_ABSTENTION_THRESHOLD` instead of `KM_ABSTENTION_THRESHOLD`, and
+  its default is 0.3 (was 0.2). The score is a different quantity (see
+  below), so a value you set for the old fallback no longer applies there; set
+  `KM_LEXICAL_ABSTENTION_THRESHOLD` if you calibrated one. With an endpoint
+  scores, floor, grades and ambiguity are unchanged, with one exception: a
+  request on which the endpoint fails is ranked by the word matcher and judged
+  against `KM_LEXICAL_ABSTENTION_THRESHOLD` (default 0.3, was 0.2).
+- Without an embedding endpoint, routing ranks by a word matcher over the
+  structured fields of each source (system name, topic labels and synonyms,
+  example queries, coverage), with German and English stop words, light
+  stemming, compound matching and rarity weights counted over the whole map.
+  It replaces the hashed bag-of-tokens fallback; scores are the share of the
+  need's weighted words a source accounts for, between 0 and 1.
+- A request on which a configured embedding endpoint fails is ranked by the
+  same word matcher and stays marked `degraded`; it now uses the lexical
+  floor and the matcher's word normalisation for negative knowledge.
+- Negative knowledge (`not_covered`, `counter_examples`) of requests ranked by
+  the word matcher compares normalised words (case, umlauts, stop words,
+  stems), so a note declared as "Rechnung" fires on "Rechnungen". Requests
+  ranked by an embedding keep the exact-token comparison of 0.4.0, and scores,
+  grades and ambiguity are unchanged there.
+
+### Added
+
+- `KM_RANKING` (`auto`, `lexical`, `embedding`; default `auto`, today's
+  behaviour). `lexical` ranks by the word matcher even when an embedding
+  endpoint is configured and never calls it; `embedding` fails at startup
+  without an endpoint. Documentation no longer presents the word matcher as a
+  fallback of the embedding route: ranking quality depends on the embedding
+  model, and `eval/turn/README.md` shows how to measure on one's own map.
+- `list_candidates` (MCP) and `POST /api/v1/candidates`: the tool servers
+  that may be offered to a person for a conversation of a given `data_class`,
+  each with `server_id`, `source_ids`, `system`, a role-trimmed plain-text
+  `text` for the caller's model (coverage, topics with synonyms, what is not
+  covered and where to look instead, example questions; 1600 characters), the
+  remaining `tools` (every operation counts; a tool whose class limit is below
+  the conversation's class is withheld), `key_tools`, `tools_withheld`,
+  `max_class` (the lowest limit among the remaining tools), `class_checked`
+  and `unverified`; plus `excluded` servers with the reason `class_too_high`
+  (no tool left) or `no_access` (what `describe_source` acknowledges to the
+  person), `abstention_code`, `map_hash` and `as_of`. The optional `questions`
+  (up to 3) only order the list, by the word matcher over the entries the
+  person may see; no embedding call is made and nothing is recorded in the
+  telemetry. Tools or servers without a known limit are kept and marked
+  `class_checked: false`; the top-level `limits` (`catalog`, `none`, `invalid`, `stale`) says
+  whether the catalog's class limits were read, absent or unusable (the
+  operator gets one warning line for an unusable catalog). `stale` means a
+  valid catalog was read and the file has since broken or gone: the last valid
+  catalog stays in use, a lowered limit in the broken file is not applied. An unknown
+  `data_class` is a 422. The text budget
+  keeps one note per distinct target server and clips long notes before it
+  drops any. An entry declares the server of the same id also without an
+  access path. A server whose describing entries only concern withheld tools
+  says so instead of being marked `unverified`. A request body that is not a
+  JSON object, or carries another field than the two, is a 400.
+- Routing answers carry `mode`: `embedding`, or `lexical` when the word
+  matcher alone ranked the request (no endpoint, or the endpoint failed).
+  The draft check of the entry editor reports it as well.
 
 ## [0.3.1] - 2026-12-16
 

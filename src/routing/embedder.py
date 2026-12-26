@@ -1,28 +1,18 @@
 """Embedding backends for the routing engine.
 
-Two implementations behind one interface:
-
-* ApiEmbedder — any OpenAI-compatible /v1/embeddings endpoint (LiteLLM in the
-  papAIa stack, so the model stays local on local-first installations).
-* LexicalEmbedder — a deterministic bag-of-tokens scorer used when no
-  embedding endpoint is configured, as the engine's per-request fallback when
-  the endpoint fails, and in tests. Weaker, but it keeps the server
-  functional with zero model dependencies.
-
-Both return unit-length vectors so the engine can rank by dot product.
+ApiEmbedder talks to any OpenAI-compatible /v1/embeddings endpoint (LiteLLM in
+the papAIa stack, so the model stays local on local-first installations) and
+returns unit-length vectors, so the engine can rank by dot product. Without an
+endpoint there is no embedder at all: routing runs on the word matcher
+(`routing.words`).
 """
 
 from __future__ import annotations
 
-import hashlib
 import math
-import re
 from typing import Protocol
 
 import httpx
-
-_TOKEN_RE = re.compile(r"[\wäöüß]+", re.IGNORECASE | re.UNICODE)
-_LEXICAL_DIM = 512
 
 
 class Embedder(Protocol):
@@ -69,27 +59,8 @@ class ApiEmbedder:
         return vectors
 
 
-class LexicalEmbedder:
-    """Hashed bag-of-tokens vectors: no model, no network, stable across runs.
-
-    Deliberately simple — the point is a working, calibratable fallback and a
-    hermetic test target, not state-of-the-art retrieval quality.
-    """
-
-    async def embed(self, texts: list[str]) -> list[list[float]]:
-        return [self._vector(text) for text in texts]
-
-    @staticmethod
-    def _vector(text: str) -> list[float]:
-        vector = [0.0] * _LEXICAL_DIM
-        for token in _TOKEN_RE.findall(text.lower()):
-            digest = hashlib.sha256(token.encode("utf-8")).digest()
-            index = int.from_bytes(digest[:4], "big") % _LEXICAL_DIM
-            vector[index] += 1.0
-        return _normalize(vector)
-
-
-def build_embedder(api_url: str | None, api_key: str | None, model: str) -> Embedder:
+def build_embedder(api_url: str | None, api_key: str | None, model: str) -> Embedder | None:
+    """The embedder of the configured endpoint, or None when there is none."""
     if api_url:
         return ApiEmbedder(api_url=api_url, api_key=api_key, model=model)
-    return LexicalEmbedder()
+    return None

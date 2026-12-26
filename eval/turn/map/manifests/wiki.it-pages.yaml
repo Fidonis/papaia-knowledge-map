@@ -1,0 +1,69 @@
+id: wiki.it-pages
+kind: source
+system: IT-Seiten im Wiki
+coverage: 'Anleitungen der IT-Abteilung im Wiki: VPN und Fernzugriff, Passwort zurücksetzen, E-Mail und Kalender einrichten, Drucker, Softwareinstallation, IT-Sicherheitsrichtlinie, Notfall- und Wiederanlaufhandbuch. Beschreibt, wie etwas funktioniert, nicht, was gerade kaputt ist.'
+topics:
+- id: it.howto
+  label: IT-Anleitungen
+  synonyms:
+  - VPN
+  - Passwort zurücksetzen
+  - Drucker einrichten
+  - Outlook einrichten
+  - Software installieren
+  - Laptop
+- id: it.security
+  label: IT-Sicherheit
+  synonyms:
+  - Phishing
+  - Sicherheitsrichtlinie
+  - Verschlüsselung
+  - Zwei-Faktor
+  - USB-Stick-Regel
+- id: it.runbooks
+  label: Betriebs- und Notfallhandbuch
+  synonyms:
+  - Wiederanlauf
+  - Notfallplan
+  - Runbook
+  - Eskalation IT
+  - Wiederherstellung
+not_covered:
+- what: offene Störungen und Bearbeitungsstand von Meldungen
+  instead: tickets.main
+- what: aktueller Zustand von Servern und Diensten, Alarme
+  instead: monitoring.alerts
+- what: allgemeine Richtlinien und Prozesse außerhalb der IT
+  instead: wiki.main
+example_queries:
+- Wie richte ich VPN auf meinem Laptop ein?
+- Wie setze ich mein Passwort zurück?
+- Was tun bei einer Phishing-Mail?
+- Wie installiere ich neue Software?
+- Wo steht der Notfallplan für einen Serverausfall?
+counter_examples:
+- Ist der Dateiserver gerade erreichbar?
+- Was ist mit meinem Ticket zum Druckerproblem passiert?
+required_roles:
+- staff
+on_denied: hidden
+source_of_truth_for:
+- it.howto
+- it.security
+- it.runbooks
+data_class: internal
+access:
+- via: mcp
+  target: wiki
+  key_tools:
+  - search_pages
+  - get_page
+  action_tools:
+  - create_page
+  - update_page
+  best_for: IT-Anleitungen und Richtlinien im Wortlaut
+  freshness: live
+  data_class: internal
+content_hash: sha256:7ce184e9e536a568359d5e6011af598955ed9e071785ec805962d84b3701d947
+generated_at: '2026-12-01T02:00:00Z'
+valid_until: '2030-01-01T00:00:00Z'

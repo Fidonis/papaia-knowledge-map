@@ -1,0 +1,19 @@
+id: projectfiles
+kind: mcp
+system: Project files
+coverage: Drawings, specifications, site reports and test records in the project folders
+undeclared: true
+access:
+- via: mcp
+  target: projectfiles
+  key_tools:
+  - list_project_folder
+  - search_project_files
+  - read_project_file
+  - upload_project_file
+  - list_project_versions
+  data_class: confidential
+data_class: confidential
+content_hash: sha256:e0e2fed76ed84e36ac6d3afefdb1a45be9a6cced45621a4f038fc03908b4ea40
+generated_at: '2026-12-01T02:00:00Z'
+valid_until: '2030-01-01T00:00:00Z'

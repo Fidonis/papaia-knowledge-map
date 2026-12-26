@@ -1,0 +1,74 @@
+id: projectfiles.projects
+kind: source
+system: Projektablage
+coverage: Je Projekt ein Ordner mit Zeichnungen und Aufstellungsplänen, Pflichten- und Lastenheften, Baustellenberichten, Inbetriebnahme- und Abnahmeprotokollen, Prüfprotokollen und Lieferscheinen. Enthält Kundenunterlagen und ist daher vertraulich.
+topics:
+- id: project.drawings
+  label: Zeichnungen und Pläne
+  synonyms:
+  - Zeichnung
+  - Plan
+  - CAD
+  - Aufstellungsplan
+  - Layout
+  - Schaltplan
+- id: project.specs
+  label: Pflichtenheft und Anforderungen
+  synonyms:
+  - Pflichtenheft
+  - Lastenheft
+  - Spezifikation
+  - Anforderungen des Kunden
+- id: project.reports
+  label: Projektprotokolle
+  synonyms:
+  - Baustellenbericht
+  - Abnahmeprotokoll
+  - Inbetriebnahmeprotokoll
+  - Prüfprotokoll
+  - FAT
+  - SAT
+not_covered:
+- what: Vorlagen, Formulare, Präsentationen
+  instead: files.general
+- what: Termine, Meilensteine, Budgets, Auslastung
+  instead: projects.planning
+- what: gebuchte Stunden
+  instead: timesheets.hours
+- what: Gutachten externer Sachverständiger
+  instead: knowledge.expert-reports
+- what: Projekt- und Kundenverträge
+  instead: knowledge.contracts
+example_queries:
+- Wo liegt das Pflichtenheft für die Abfüllanlage von Projekt P-2026-014?
+- Gibt es ein Abnahmeprotokoll für die Förderstrecke Beispielwerk?
+- Zeig mir die aktuelle Aufstellungszeichnung für das Projekt Lagerhalle Süd.
+- Welche Baustellenberichte gibt es zu P-2026-009?
+- Welche Version des Schaltplans wurde zuletzt hochgeladen?
+counter_examples:
+- Wann ist der nächste Meilenstein im Projekt P-2026-014?
+- Wo finde ich die Vorlage für ein Abnahmeprotokoll?
+required_roles:
+- staff
+on_denied: hidden
+source_of_truth_for:
+- project.drawings
+- project.specs
+- project.reports
+data_class: confidential
+access:
+- via: mcp
+  target: projectfiles
+  key_tools:
+  - search_project_files
+  - list_project_folder
+  - read_project_file
+  - list_project_versions
+  action_tools:
+  - upload_project_file
+  best_for: Dokumente eines Projekts finden und lesen, Versionsstände
+  freshness: live
+  data_class: confidential
+content_hash: sha256:8a6d8f131a4c89884f9e6ad645f3fddbeb8c68b489278b1cbd15c5a870529a27
+generated_at: '2026-12-01T02:00:00Z'
+valid_until: '2030-01-01T00:00:00Z'

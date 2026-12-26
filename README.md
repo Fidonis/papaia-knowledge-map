@@ -26,11 +26,12 @@ search engine.
 | `find_agent(task)` | Rank agents (delegation targets) for a whole task — kept apart from the knowledge sources. An agent's `uses` lists only servers and entries the caller may know exist. |
 | `describe_source(source_id)` | The full manifest of one entry, access paths and an agent's `uses` trimmed to the caller's roles. |
 | `list_topics()` | Compact role-trimmed index of all usable sources and agents, plus connected servers the map knows nothing about. |
+| `list_candidates(questions?, data_class?)` | The tool servers this account may be offered for a conversation, with the text a caller's model chooses by, and the servers left out with their reason. See [Candidates](#candidates-for-a-conversation). |
 | `report_outcome(need, source_id, outcome, better_source_id?)` | Feedback after using a source: `answered`, `partial`, `empty` or `wrong_source`. Raw material for refinement suggestions. |
 | `describe_access()` | Standard operation of the platform contract: the ids of the entries this account may read (`resource_type: source`, right `read`) and that it may report outcomes (`outcome_report`, `*`, right `write`), with `as_of`, when the map was loaded. Ids only, no titles or content; entries that are only acknowledged (`on_denied: acknowledge`) are not readable. |
 | `check_access(resources, right)` | Standard operation: per entry (`{"type": "source", "id": ...}`, 1 to 100), in the given order, whether this account has `right` (`read`, `write`, `delete`). `read` follows the role trimming; `write` and `delete` are never granted, the map is maintained through the admin API. Unknown, hidden and acknowledged entries are all `false`. |
 
-Input limits are the same on every surface: `need`, `domain` and `task` at
+Input limits are the same on every surface: `need`, `domain`, `task` and each of the (at most 3) `questions` at
 most 500 characters, ids at most 200, at most 20 needs per `plan_lookup`
 (every one of them is routed), `k` an integer. MCP tools answer a violation
 with a tool error, REST and the admin API (including a malformed probe
@@ -65,10 +66,13 @@ of class `invalid_input` (`PK-INPUT-001`) with the sent correlation id.
 - **Generated, not hand-maintained.** The map is rendered by the platform
   from machine-readable declarations; this server only reads it. Manual
   knowledge belongs in overrides at render time.
-- **Runs without a GPU.** Routing uses one embedding centroid per source via
-  any OpenAI-compatible endpoint; without one it falls back to a
-  deterministic lexical scorer, so the server stays functional with zero
-  model dependencies.
+- **Ranking quality depends on the embedding model; the word matcher needs
+  none.** Routing runs either on one embedding centroid per source (any
+  OpenAI-compatible endpoint) or on a deterministic word matcher over the
+  structured fields of each source (system name, topic labels and synonyms,
+  example queries, coverage). Choose with `KM_RANKING` (`auto`, `lexical`,
+  `embedding`; see [Configuration](#configuration)) and measure on your own
+  map with `eval/turn/README.md`.
 
 ## Map input
 
@@ -197,14 +201,15 @@ handling:
   personal_data: ordinary       # none | ordinary | special | criminal | unknown
 ```
 
-The label is **informational**. It is passed through to `describe_source`
+The label is a transparency label. It is passed through to `describe_source`
 and to every visible result of `find_knowledge_source` / `plan_lookup` so an
-assistant can mention it to the user where it matters. It does not protect
-anything: it grants no access, restricts no access and selects no model.
-Access to the data stays with the target systems (their own login and
-rights), and which model may process which data is decided by the model
-gateway's teams and keys (e.g. LiteLLM) and by the agent bindings in the chat
-client. The map documents; it does not decide.
+assistant can mention it to the user where it matters. It grants no access,
+removes no entry from any answer and selects no model. The class limits that
+`list_candidates` applies come from the platform catalog (`data_class_max` per
+operation), not from this label. Each target system still checks the person's
+token and rights itself, and which model may process which data is a matter of
+the model gateway's teams and keys (e.g. LiteLLM) and of the agent bindings in
+the chat client.
 
 Rules the server applies:
 
@@ -222,18 +227,146 @@ Rules the server applies:
   `describe_source`, the REST API and the admin map view, and they never
   feed the routing text, the topic index or `list_topics`.
 
+## Candidates for a conversation
+
+The map says which tool servers may be offered for a person and for the data
+class of a conversation; each server still checks the person's token itself,
+and the caller's own model decides which of the offered servers a question
+needs. `list_candidates` (MCP) and `POST /api/v1/candidates` (REST, same
+bearer and role trimming as every other operation) return those servers, the
+texts a model needs to choose among them, and the servers left out with the
+reason.
+
+Request, both fields optional:
+
+```json
+{ "questions": ["How many vacation days do I have left?"], "data_class": "employee" }
+```
+
+A request without a body is the request without both fields. A body that is
+not a JSON object, or that carries any other field, is a 400 (a tool error over
+MCP): a misspelled `data_class` must not be answered as "no class given".
+
+- `questions`: up to 3 strings, newest last. They **never filter**. They only
+  order the candidates, by the word matcher over the entries the person may
+  see (no embedding call, nothing recorded in the telemetry), so that a caller
+  that has to cut the list can cut at a sensible place. Order is score
+  descending (the newest question counts fully, older ones less), then
+  `server_id`; without questions it is `server_id`. Entries the person cannot
+  see do not influence it.
+- `data_class`: the class of the conversation on the platform scale (`public`,
+  `internal`, `partner_contact`, `personal`, `employee`, `confidential`,
+  `special`, `professional_secret`). An unknown label is a 422 (REST) or a tool
+  error (MCP).
+
+Response:
+
+```json
+{
+  "candidates": [
+    {
+      "server_id": "hr",
+      "source_ids": ["hr.leave"],
+      "system": "Human resources",
+      "text": "Covers: Leave requests and absences.\nTopics: leave (vacation, absence)\nNot covered: leave policy itself -> Company wiki [server: wiki]\nExample questions: how many vacation days are left?",
+      "key_tools": ["get_leave"],
+      "tools": [{ "name": "get_leave", "effect": "read", "max_class": "employee" }],
+      "tools_withheld": 0,
+      "max_class": "employee",
+      "class_checked": true
+    }
+  ],
+  "excluded": [{ "server_id": "crm", "reason": "no_access" }],
+  "class_checked": true,
+  "limits": "catalog",
+  "map_hash": "sha256:...",
+  "as_of": "2026-12-26T08:00:00Z"
+}
+```
+
+- `server_id` is the catalog id of the server (the access-path target of the
+  sources that reach it); `source_ids` are the entries that describe it,
+  `system` its catalog title.
+- `text` is one plain-text field for the caller's model, trimmed to the
+  roles exactly as `describe_source` trims (a `not covered` pointer to an entry
+  the person may not know is cut, the statement stays). Lines in reading
+  order: `Covers`, `Topics` (with synonyms), `Not covered` (with where to look
+  instead and that server's id), `Example questions`. Length budget: 1600
+  characters. Space is given in another order: coverage first (at most 40 %;
+  every source of the server gets a share), then the `Not covered` notes (a
+  note that points back to the same server is left out; one note per distinct
+  target server comes first, and long notes are clipped before any is
+  dropped), then topics, then examples. Pressure therefore cuts examples and
+  synonyms first. A server described by very many sources can still lose the
+  notes of its last sources.
+- `tools`, `key_tools`, `tools_withheld`, `max_class`: every operation of the
+  server counts, whatever its effect. With `data_class` given, a tool whose
+  `data_class_max` (the platform catalog's limit, the highest class the
+  operation may receive) is below the conversation's class is not listed and
+  counted in `tools_withheld`. `max_class` is the lowest limit among the tools
+  that remain, the class up to which everything listed is usable; absent when
+  no limit is known. `key_tools` are the names the map recommends, from the
+  remaining tools.
+- `class_checked` on an entry is true only when a class was given and the
+  server has tools, all with a known limit. A valid platform catalog states
+  `data_class_max` for every operation, so a tool without a limit does not
+  occur there. These cases leave an entry unchecked or doubtful, and the
+  top-level `limits` says which one applies:
+  - `limits: "catalog"`, a server without operations in the catalog: it has no
+    tools to limit, stays on offer and is `class_checked: false`.
+  - `limits: "none"`, no catalog configured (or none on disk): no limits are
+    known, every entry is `class_checked: false` and `tools` is empty.
+  - `limits: "invalid"`, a catalog is configured but no valid version could be
+    read (one missing limit invalidates the whole catalog): the map serves no
+    connected servers and no limits, every entry is `class_checked: false`.
+    The operator sees one warning line in the log and the rule in the admin
+    map view.
+  - `limits: "stale"`, a valid catalog was read, but the file has since become
+    invalid or has gone: the map keeps using the last valid catalog (dropping
+    it would be worse), so servers and limits are those of the last valid
+    version and a lowered limit in the broken file is **not** applied. Entries
+    keep `class_checked: true` for what that catalog states. A caller that
+    must act on current limits should treat `stale` like unchecked data (offer
+    nothing, or only what it considers safe) and may tell the user the map is
+    out of date; a caller that accepts the last valid state can go on. The
+    operator sees one warning line and the rule in the admin map view; the
+    answer names no path.
+  An unchecked server stays on offer for every class, the highest included,
+  because the platform treats an undeclared class as the highest; a caller
+  that must not offer unchecked servers has to drop the entries with
+  `class_checked: false` itself, and can use `limits` to tell the user why
+  nothing is left. The top-level `class_checked` is true only when a class was
+  given and every candidate is checked.
+- `unverified: true`: the server is inventoried, nothing declared reaches it
+  and so no entry describes it; its text is its catalog description and tools.
+  A server reached only through entries the person cannot see does not appear.
+  A server whose entries are all about tools withheld for the class is not
+  `unverified`: it has empty `source_ids`, and its text says so and names the
+  tools that remain.
+- `excluded[].reason`: `class_too_high` (every tool of the server is limited
+  below the conversation's class) or `no_access` (the person lacks the role;
+  only the servers whose own inventory entry `describe_source` acknowledges to
+  this person as existing, nothing more). Servers hidden from the person
+  appear in neither list and cannot be told from unknown ones.
+- `abstention_code: "no_visible_sources"`: `candidates` and `excluded` are
+  both empty, so this account may be offered nothing (this includes a person
+  who sees only references, which no tool reaches).
+- `map_hash`: hash over id and content hash of the entries the person may see;
+  `as_of`: when the map was loaded. Neither says anything about hidden entries.
+
 ## Abstentions and the no-harm contract
 
-The map orders a caller's options; it never narrows them.
+The map orders a caller's sources and, through `list_candidates`, says which servers may be offered; an abstention is not a refusal to look elsewhere where the caller offers it.
 
 | `abstention_code` | Meaning | Expected caller behaviour |
 |---|---|---|
 | `no_match` | No mapped source covers the need | Say the information is not available in the connected systems — final |
-| `no_match_unmapped` | No mapped source covers it, but `unmapped_servers` are connected that describe nothing | Try those before concluding |
+| `no_match_unmapped` | No mapped source covers it, but `unmapped_servers` are connected that describe nothing | Use one only if the caller offers it for this conversation (`list_candidates` marks it `unverified`), and say it is undescribed; never before a described source |
 | `no_visible_sources` | This account may see no source | Say access is missing, not that the information does not exist |
 
-`degraded: true` (embedding backend down, lexical fallback) likewise allows
-broader searching.
+`degraded: true` (embedding backend down, ranked by the word matcher alone)
+likewise allows broader searching. Every routing answer carries `mode`:
+`embedding`, or `lexical` when the word matcher alone ranked the request.
 
 ## Integrating other assistants
 
@@ -254,6 +387,7 @@ the map must not become a way around role trimming.
    | POST | `/api/v1/plan` | `{"needs": ["...", "..."]}` |
    | POST | `/api/v1/agents` | `{"task": "..."}` |
    | GET | `/api/v1/topics` | — |
+   | POST | `/api/v1/candidates` | `{"questions"?: ["..."], "data_class"?: "internal"}` |
    | GET | `/api/v1/sources/{id}` | — |
    | POST | `/api/v1/outcome` | `{"need", "source_id", "outcome", "better_source_id"?}` |
 
@@ -331,11 +465,12 @@ The admin API is not part of the chain; it stays behind `KM_ADMIN_TOKEN`.
 | `AUTHZ_UPSTREAM_ORIGINS` | — | JSON object: chain holder → its one allowed origin |
 | `KM_MAP_DIR` | `/map` | Rendered map directory (read-only) |
 | `KM_CATALOG_FILE` | `/run/papaia/platform/services.json` | Platform catalog (read-only), absolute path; absent → stand-alone operation |
-| `KM_EMBEDDING_API_URL` | — | OpenAI-compatible base URL (`…/v1`); unset → lexical fallback |
+| `KM_RANKING` | `auto` | `auto`: embedding when an endpoint is configured, else the word matcher. `lexical`: the word matcher even with an endpoint; no embedding call is ever made. `embedding`: as `auto` with an endpoint; startup error without one. Quality depends on the embedding model; measure with `eval/turn/README.md` |
+| `KM_EMBEDDING_API_URL` | — | OpenAI-compatible base URL (`…/v1`); unset → word matcher |
 | `KM_EMBEDDING_API_KEY` | — | Key for that endpoint |
 | `KM_EMBEDDING_MODEL` | `nomic-embed-text` | Embedding model name |
 | `KM_ABSTENTION_THRESHOLD` | `0.25` | Relevance floor below which the server abstains |
-| `KM_LEXICAL_ABSTENTION_THRESHOLD` | `0.2` | The same floor for the lexical fallback |
+| `KM_LEXICAL_ABSTENTION_THRESHOLD` | `0.3` | The floor when the word matcher alone ranks (`KM_RANKING=lexical`, no endpoint, or the endpoint failed); its score is a share of the need's weighted words, not a cosine, so `KM_ABSTENTION_THRESHOLD` does not apply there |
 | `KM_AMBIGUITY_MARGIN` | `0.05` | Top-2 margin reported as ambiguous |
 | `KM_DEFAULT_K` / `KM_MAX_K` | `4` / `8` | Result list size |
 | `KM_ROUTE_UNDECLARED` | `true` | Route undeclared MCP servers as unverified candidates |
@@ -450,8 +585,8 @@ uv run ruff check .
 uv run pytest
 ```
 
-Tests are hermetic: they use the lexical embedder and a temp-dir map, no
-network, no model.
+Tests are hermetic: routing runs on the word matcher (or a fake embedder) over
+a temp-dir map, no network, no model.
 
 The image's base is pinned by tag and digest. Debian security fixes the
 pinned base does not carry yet are taken in the runtime stage as exact

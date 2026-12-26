@@ -44,8 +44,10 @@ uv run ruff check .
 uv run ruff format --check .
 ```
 
-Tests are hermetic: they run against the lexical embedder and a temp map
-directory, with no network, no Keycloak and no model dependencies.
+Tests are hermetic: routing runs on the word matcher (or a fake embedder; neither
+is the better path in general, see `KM_RANKING` and `eval/turn/README.md`)
+over a temp map directory, with no network, no Keycloak and no model
+dependencies.
 
 ## Pull request workflow
 
