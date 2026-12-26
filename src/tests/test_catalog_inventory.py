@@ -355,6 +355,72 @@ def test_a_declared_entry_wins_over_an_inventory_id(make_map, catalog):
     assert store.get(inventory_id("probe.notes")).system == "Hand-written"
 
 
+def widget(widget_id: str, operation_name: str, **extra) -> dict:
+    """A widget as the core renders it into the catalog: `input` and
+    `refresh` filled with their defaults."""
+    return {
+        "id": widget_id,
+        "title": {"de": f"{widget_id} DE", "en": f"{widget_id} EN"},
+        "operation": operation_name,
+        "input": {},
+        "content_type": "list",
+        "refresh": 300,
+        "visible_for_roles": ["paperless-user"],
+        **extra,
+    }
+
+
+PAPERLESS_WITH_WIDGETS = mcp_entry(
+    "paperless.documents",
+    "mcp-paperless",
+    PAPERLESS["operations"],
+    standard_operations=["describe_access", "check_access"],
+    widgets=[
+        widget(
+            "recent",
+            "search_documents",
+            input={"query": "inbox"},
+            link_target={"module": "paperless", "target": "documents", "item_target": "document"},
+        ),
+        widget("inbox-count", "search_documents", content_type="count", refresh=900),
+    ],
+)
+
+
+def _without_hash(raw: dict) -> dict:
+    """An inventory entry without the fields that carry the entry's hash."""
+    rest = {key: value for key, value in raw.items() if key != "content_hash"}
+    rest["catalog"] = {k: v for k, v in raw["catalog"].items() if k != "content_hash"}
+    return rest
+
+
+def test_a_catalog_with_widgets_is_read_and_the_widgets_are_ignored(make_map, catalog, tmp_path):
+    """Since kit 0.4.0 a catalog entry may carry `widgets` (start-page views of
+    its reading operations). The map reads such a catalog and builds the same
+    inventory as without them; widgets are not part of the map."""
+    path, _clock, reader = catalog
+    write_catalog(path, PAPERLESS_WITH_WIDGETS, PROBE)
+    store = store_with(make_map, reader, [source_dict("wiki.main")])
+    assert store.catalog_status()["ok"] is True
+    assert set(store.sources) == {
+        "wiki.main",
+        inventory_id("paperless.documents"),
+        inventory_id("probe.notes"),
+    }
+    with_widgets = store.get(inventory_id("paperless.documents"))
+    assert with_widgets.content_hash == PAPERLESS_WITH_WIDGETS["content_hash"]
+    assert "widget" not in json.dumps(with_widgets.raw)
+
+    plain_path = tmp_path / "plain" / "services.json"
+    plain_path.parent.mkdir()
+    write_catalog(plain_path, PAPERLESS, PROBE)
+    plain_store = store_with(make_map, ServicesReader(plain_path, clock=Clock()), [])
+    plain = plain_store.get(inventory_id("paperless.documents"))
+    assert _without_hash(with_widgets.raw) == _without_hash(plain.raw)
+    assert with_widgets.key_tools == plain.key_tools
+    assert with_widgets.required_roles == plain.required_roles
+
+
 def test_settings_name_the_mounted_catalog(monkeypatch):
     monkeypatch.setenv("OIDC_ISSUER_URL", ISSUER)
     monkeypatch.setenv("OIDC_AUDIENCE", AUDIENCE)

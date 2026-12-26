@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The vendored `papaia-kit` is the kit release v0.5.0 (commit `6ca6c8a`, wheel
+  SHA-256 `8b812f9b...ce09ef`). A platform catalog whose entries carry start-page
+  `widgets`, an operator-lowered `data_class_declared` or a gateway model name
+  without the `papaia-` prefix is read. Before, the reader refused such a
+  catalog as a whole, and the map kept the last valid inventory, or none on the
+  first start. Widgets are not part of the map.
 - Errors of the MCP tools that are not input errors, and a map that was never
   loaded, no longer name the map directory to the caller (REST answers 503);
   the detail stays in the log.

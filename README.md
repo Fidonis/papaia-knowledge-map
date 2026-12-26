@@ -156,8 +156,14 @@ Inside the platform the core renders the catalog `platform/services.json`
 reads it from `KM_CATALOG_FILE` with the platform kit's catalog reader:
 schema check with unknown fields rejected, per-entry `content_hash`, the last
 valid version kept when the file is broken, a changed file picked up within
-30 seconds. Every entry with `kind: mcp` becomes one entry of kind `mcp` with
-the id `mcp.<catalog id>`:
+30 seconds. The reader is the one of the vendored papaia-kit 0.5.0
+(`kit.lock`), so it reads every catalog field of that kit release, among them
+the start-page `widgets` of an entry, the operator-lowered
+`data_class_declared` and model names without the `papaia-` prefix. Widgets
+are display hints for the start page: the map neither serves nor routes to
+them, and an entry with widgets yields the same map entry as without. Every
+entry with `kind: mcp` becomes one entry of kind `mcp` with the id
+`mcp.<catalog id>`:
 
 - **A new catalog entry appears in the map without any change** to the map or
   the settings; a removed one leaves it.
