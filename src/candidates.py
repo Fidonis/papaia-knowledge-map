@@ -350,7 +350,7 @@ class Candidates:
     ) -> dict[str, _Server]:
         servers: dict[str, _Server] = {}
         for source in visible:
-            if source.kind in (KIND_SOURCE, KIND_REFERENCE):
+            if source.kind == KIND_SOURCE:
                 targets = _targets(source.visible_access(roles))
                 if source.id in catalog_ids:
                     targets.setdefault(source.id, [])  # a shared id, no path needed
@@ -478,9 +478,10 @@ class Candidates:
         }
         if limits:
             entry["max_class"] = min(limits, key=lambda c: data_classes.parse(c).rank)
-        # Undescribed means that no entry reaches it, not that the entries
-        # which do are about withheld tools only.
-        if not server.sources:
+        # Also when entries reach the server but all of them are about tools
+        # withheld for the class: for this conversation nothing describes what
+        # is left, and a caller that holds back unverified servers must see it.
+        if not described:
             entry["unverified"] = True
         return entry
 
@@ -568,7 +569,7 @@ class Candidates:
         if roles is not None and not target.visible_to(roles):
             return f" -> {target.system} (needs another role)", frozenset()
         servers = set(_targets(target.visible_access(roles)))
-        if target.kind in (KIND_SOURCE, KIND_REFERENCE) and target.id in catalog_ids:
+        if target.kind == KIND_SOURCE and target.id in catalog_ids:
             servers.add(target.id)
         reached = sorted(servers)
         if reached and set(reached) <= blocked:

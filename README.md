@@ -340,9 +340,10 @@ Response:
 - `unverified: true`: the server is inventoried, nothing declared reaches it
   and so no entry describes it; its text is its catalog description and tools.
   A server reached only through entries the person cannot see does not appear.
-  A server whose entries are all about tools withheld for the class is not
-  `unverified`: it has empty `source_ids`, and its text says so and names the
-  tools that remain.
+  A server whose entries are all about tools withheld for the class is marked
+  `unverified` as well, because nothing describes what is left for this
+  conversation: `source_ids` is empty, and the text says why and names the tools
+  that remain.
 - `excluded[].reason`: `class_too_high` (every tool of the server is limited
   below the conversation's class) or `no_access` (the person lacks the role;
   only the servers whose own inventory entry `describe_source` acknowledges to
