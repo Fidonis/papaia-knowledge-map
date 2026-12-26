@@ -401,3 +401,30 @@ def test_app_inventories_the_configured_catalog(tmp_path):
     assert body["catalog"]["ok"] is True
     assert body["catalog"]["absent"] is False
     assert body["catalog"]["digest"].startswith("sha256:")
+
+
+def test_a_path_is_visible_when_the_entry_and_the_path_are(make_map, catalog):
+    path, _clock, reader = catalog
+    write_catalog(path, PAPERLESS)
+    legal = source_dict(
+        "legal.files",
+        required_roles=["legal"],
+        access=[
+            {
+                "via": "mcp",
+                "target": "paperless.documents",
+                "key_tools": ["search_documents"],
+                "required_roles": ["staff"],
+            }
+        ],
+    )
+    service = service_over(store_with(make_map, reader, [legal]))
+    server = inventory_id("paperless.documents")
+    # The entry needs `legal`, the path `staff`: both are needed.
+    for roles in (("staff",), ("legal",), ()):
+        assert service.describe(Viewer(roles=frozenset(roles)), server) == {
+            "error": "unknown_source",
+            "source_id": server,
+        }
+    seen = service.describe(Viewer(roles=frozenset({"legal", "staff"})), server)
+    assert seen["id"] == server

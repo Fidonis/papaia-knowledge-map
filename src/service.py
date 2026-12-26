@@ -11,9 +11,12 @@ access rules hold identically everywhere:
   declaring `on_denied: acknowledge` may surface as an "exists, requires role
   X" stub instead.
 * Stale entries stay in the map but say so.
-* The map never narrows what a caller may do — it orders. An abstention is
-  only final when its code is `no_match`: `no_match_unmapped` names connected
-  servers the map knows nothing about, which the caller should still try.
+* The map orders sources, and `candidates` says which servers may be offered
+  for a person and a conversation's class; each server still checks the
+  person's token itself. An abstention is only final when its code is
+  `no_match`: `no_match_unmapped` names connected servers the map knows
+  nothing about, which the caller may use if it offers them (see
+  `candidates`).
 
 The map answers with references, never with content.
 """
@@ -25,6 +28,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 
 from auth.models import Caller
+from candidates import MAX_QUESTIONS, Candidates, UnknownClassError, parse_class
 from config import Settings
 from mapstore.loader import MapError, MapStore, parse_source
 from mapstore.models import (
@@ -74,6 +78,11 @@ MAX_CHECK_ID_LEN = 255
 
 class InputError(ValueError):
     """A caller-supplied argument is missing, of the wrong type or too long."""
+
+
+class UnprocessableInput(InputError):
+    """The argument is well-formed but names something that does not exist (an
+    unknown data class); REST answers 422 instead of 400."""
 
 
 def check_text(
@@ -142,8 +151,8 @@ _REASONS = {
     ),
     ABSTAIN_UNMAPPED: (
         "no mapped source covers this need, but connected servers exist that "
-        "do not describe their knowledge — try those before concluding the "
-        "information is unavailable"
+        "do not describe their knowledge — use one only if the caller offers it "
+        "for this conversation, and say that it is undescribed"
     ),
     ABSTAIN_NO_VISIBLE: "no knowledge sources are available to this account",
 }
@@ -162,16 +171,28 @@ NAVIGATOR_PROMPT = """You answer questions from the company's own systems. Work 
    listed source and merge; empty — escalate once to the remaining listed
    sources. At most three attempts per need, never repeat a failed source.
 5. Abstention: with `no_match` say plainly that the information is not
-   available in the connected systems — never guess. With
-   `no_match_unmapped` first try the listed unmapped servers. If the map
-   reports two sources as ambiguous, ask the user or query both.
+   available in the connected systems — never guess. With `no_match_unmapped`
+   connected servers exist that describe nothing: use one only if the caller
+   offers it for this conversation, say that it is undescribed, and never
+   before a described source. If the map reports two sources as ambiguous,
+   ask the user or query both.
 6. After answering, call report_outcome once per used source (answered,
    partial, empty or wrong_source). It improves the map for everyone.
 7. Every answer names its source (system and page/record). A result marked
    stale is quoted with that reservation.
-8. A result's `handling` label (classification, personal data) is
-   informational: mention it where it matters to the user. It does not grant
-   or restrict access — the source system decides that.
+8. A result's `handling` label (classification, personal data) tells how
+   sensitive the content is: mention it where it matters to the user.
+9. The map says which servers may be offered for this person and this
+   conversation's data class. Where the caller offers servers from
+   `list_candidates`, use only those and only the tools listed, never a server
+   under `excluded` (`class_too_high`: the conversation holds data no tool of
+   the server may receive; `no_access`: the account lacks the role). An entry
+   with `class_checked: false` has tools whose class limit is unknown.
+   Choose among the offered servers by their `text`, and read its "Not
+   covered" lines before you pick: they name the server to use instead.
+   A server marked `unverified` is described by nothing but its name and
+   tools: use it last, and say so. Each server still checks the person's
+   token itself.
 """
 
 
@@ -202,6 +223,7 @@ class MapService:
         self.store = store
         self.engine = engine
         self.telemetry = telemetry
+        self._candidates = Candidates()
 
     # ------------------------------------------------------------ visibility
     def _split(self, viewer: Viewer) -> tuple[list[Source], list[Source], set[str]]:
@@ -281,7 +303,8 @@ class MapService:
         ephemeral: frozenset[str] = frozenset(),
     ) -> dict:
         """`ephemeral`: ids of entries that are not part of the rendered map
-        (a counter-check's patched entry); their centroids are not cached.
+        (a counter-check's patched entry); they are scored without being
+        cached.
         Internal only — no surface passes it."""
         check_text("need", need)
         check_text("domain", domain, required=False)
@@ -316,6 +339,9 @@ class MapService:
         payload: dict = {
             "results": [self._entry(entry, viewer, disclosable) for entry in result.ranked],
             "abstention": result.abstention,
+            # How this request was ranked: "embedding", or "lexical" when the
+            # word matcher alone did (no endpoint configured, or it failed).
+            "mode": result.mode,
         }
         if code:
             payload["abstention_code"] = code
@@ -332,8 +358,8 @@ class MapService:
         if result.degraded:
             payload["degraded"] = True
             payload["degradation_note"] = (
-                "embedding backend unavailable; this request was ranked by a "
-                "lexical fallback — treat relevance scores as coarse"
+                "embedding backend unavailable; this request was ranked by the "
+                "word matcher alone — treat relevance scores as coarse"
             )
         if result.ambiguous:
             payload["ambiguous"] = result.ambiguous
@@ -412,17 +438,22 @@ class MapService:
             # caller's error, not the server's.
             raise InputError(f"entry is malformed: {exc}") from exc
         if draft.kind not in (KIND_SOURCE, KIND_REFERENCE):
-            return {"routable": False, "results": []}
+            return {"routable": False, "mode": self.engine.mode, "results": []}
         hidden = {draft.id, *replaces}
         visible, _ack, _disc = self._split(Viewer(roles=None))
         others = [s for s in self._routable(visible) if s.id not in hidden]
         results = []
         degraded = False
+        mode = self.engine.mode
         for question in questions:
             examples = tuple(q for q in draft.example_queries if q.strip() != question.strip())
             candidate = replace(draft, example_queries=examples)
             result = await self.engine.rank(
-                question, [*others, candidate], k=3, ephemeral=frozenset({draft.id})
+                question,
+                [*others, candidate],
+                k=3,
+                ephemeral=frozenset({draft.id}),
+                exclude=frozenset(hidden),
             )
             ranked = [
                 {
@@ -434,6 +465,8 @@ class MapService:
                 for r in result.ranked
             ]
             degraded = degraded or result.degraded
+            if result.mode == "lexical":
+                mode = "lexical"
             place = next((i for i, r in enumerate(result.ranked) if r.source.id == draft.id), None)
             margin = None
             if len(result.ranked) > 1:
@@ -448,7 +481,7 @@ class MapService:
                     "ranked": ranked,
                 }
             )
-        return {"routable": True, "degraded": degraded, "results": results}
+        return {"routable": True, "degraded": degraded, "mode": mode, "results": results}
 
     async def plan(self, viewer: Viewer, needs: list[str], *, channel: str = "mcp") -> dict:
         """Route several sub-needs of one question at once and say which
@@ -528,6 +561,38 @@ class MapService:
             data["uses"] = [u for u in source.uses if u in reachable]
         data["stale"] = source.stale()
         return data
+
+    def candidates(
+        self, viewer: Viewer, questions: object = None, data_class: object = None
+    ) -> dict:
+        """The tool servers that may be offered to this person for a conversation
+        of the given data class, the texts a caller's model chooses among them
+        by, and the servers left out with their reason (see `candidates.py`).
+
+        `questions` (up to MAX_QUESTIONS, newest last) never filter: they only
+        order the candidates, by the word matcher, so that a caller that must
+        cut the list can cut sensibly. No embedding call is made, and nothing
+        is recorded in the telemetry — not the questions either."""
+        if questions is None:
+            asked: list[str] = []
+        elif not isinstance(questions, list):
+            raise InputError("questions must be a list of strings")
+        elif len(questions) > MAX_QUESTIONS:
+            raise InputError(f"questions must hold at most {MAX_QUESTIONS} entries")
+        else:
+            asked = [str(check_text("questions[]", q)) for q in questions]
+        try:
+            conversation_class = parse_class(data_class)
+        except UnknownClassError as exc:
+            raise UnprocessableInput(str(exc)) from exc
+        as_of = self.store.as_of or datetime.now(UTC)
+        return self._candidates.build(
+            self.store,
+            viewer.caller,
+            questions=asked,
+            data_class=conversation_class,
+            as_of=_rfc3339(as_of),
+        )
 
     def topics(self, viewer: Viewer) -> dict:
         visible, _, disclosable = self._split(viewer)

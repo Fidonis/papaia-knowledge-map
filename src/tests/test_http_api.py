@@ -351,7 +351,7 @@ def test_admin_probe_validates_its_input(app_client):
         assert post({"entry": {**DRAFT, "kind": "nonsense"}, "questions": ["a"]}).status_code == 400
         assert post({"entry": DRAFT, "questions": ["a"], "replaces": "mcp.x"}).status_code == 400
         agent = post({"entry": {**DRAFT, "kind": "agent"}, "questions": ["a"]}).json()
-        assert agent == {"routable": False, "results": []}
+        assert agent == {"routable": False, "mode": "lexical", "results": []}
         assert (
             client.post("/admin/api/probe", json={"entry": DRAFT, "questions": ["a"]}).status_code
             == 401
@@ -377,3 +377,43 @@ def test_admin_probe_answers_a_malformed_draft_with_400(app_client, malformed):
         )
     assert res.status_code == 400
     assert res.json()["error"].startswith("entry is malformed")
+
+
+def test_rest_candidates_are_trimmed_and_ordered(app_client):
+    make, tmp_path = app_client
+    with make() as client:
+        assert client.post("/api/v1/candidates", json={}).status_code == 401
+        res = client.post("/api/v1/candidates", json={}, headers=bearer("user-token"))
+        assert res.status_code == 200
+        body = res.json()
+        servers = [c["server_id"] for c in body["candidates"]]
+        assert servers == sorted(servers)
+        assert "erp" not in servers and "erp.main" not in res.text
+        assert body["class_checked"] is False
+        assert {"map_hash", "as_of"} <= set(body)
+        res = client.post(
+            "/api/v1/candidates",
+            json={"questions": ["unpaid invoices this month"]},
+            headers=bearer("finance-token"),
+        )
+        assert res.json()["candidates"][0]["server_id"] == "erp"
+    # Like describe, the call records nothing; the question text least of all.
+    written = [f for f in (tmp_path / "telemetry").rglob("*") if f.is_file()]
+    assert not any("unpaid invoices" in f.read_text() for f in written)
+
+
+def test_rest_candidates_validate_input(app_client):
+    make, _ = app_client
+    with make() as client:
+        for body in ({"questions": "x"}, {"questions": ["a", "b", "c", "d"]}, {"questions": [1]}):
+            res = client.post("/api/v1/candidates", json=body, headers=bearer("user-token"))
+            assert res.status_code == 400, body
+        res = client.post(
+            "/api/v1/candidates", json={"data_class": "secret"}, headers=bearer("user-token")
+        )
+        assert res.status_code == 422
+        res = client.post(
+            "/api/v1/candidates", json={"data_class": "internal"}, headers=bearer("user-token")
+        )
+        assert res.status_code == 200 and res.json()["class_checked"] is False  # no catalog
+

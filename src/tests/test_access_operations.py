@@ -42,6 +42,7 @@ TOOLS = {
     "find_agent",
     "describe_source",
     "list_topics",
+    "list_candidates",
     "report_outcome",
     "describe_access",
     "check_access",
@@ -251,7 +252,7 @@ class Session:
         return _message(self.post("tools/call", params, cid))
 
 
-def test_tools_list_reports_exactly_the_eight_tools(client, issuer):
+def test_tools_list_reports_exactly_the_nine_tools(client, issuer):
     session = Session(client, issuer.token(azp=STUDIO, roles=["staff"]))
     tools = {t["name"]: t for t in _message(session.post("tools/list", {}))["result"]["tools"]}
     assert set(tools) == TOOLS
@@ -267,6 +268,24 @@ def test_describe_access_over_mcp_answers_its_shape_only(client, issuer):
     answer = result["structuredContent"]
     assert set(answer) == {"scopes", "as_of"}
     assert answer["scopes"][0]["ids_or_pattern"] == ["agent.offers", "wiki.main"]
+
+
+def test_list_candidates_over_mcp_is_trimmed_and_checks_the_class(client, issuer):
+    session = Session(client, issuer.token(azp=STUDIO, roles=["staff"]))
+    result = session.call("list_candidates", {"questions": ["escalation procedure"]})["result"]
+    assert result["isError"] is False
+    answer = result["structuredContent"]
+    assert answer["class_checked"] is False
+    assert "erp" not in [c["server_id"] for c in answer["candidates"]]
+    bad = session.call("list_candidates", {"data_class": "secret"})["result"]
+    assert bad["isError"] is True
+
+
+def test_list_candidates_over_mcp_refuses_an_unknown_class_label(client, issuer):
+    session = Session(client, issuer.token(azp=STUDIO, roles=["staff"]))
+    result = session.call("list_candidates", {"data_class": "secret"})["result"]
+    assert result["isError"] is True
+    assert "data_class" in result["content"][0]["text"]
 
 
 def test_check_access_over_mcp_answers_in_the_asked_order(client, issuer):

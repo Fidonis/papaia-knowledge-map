@@ -1,0 +1,725 @@
+# Synthetic test installation of the fictional company Voss Anlagenbau.
+# Class scale, lowest to highest: public, internal, partner_contact, personal, employee, confidential, special, professional_secret
+company: Voss Anlagenbau (synthetic)
+class_scale:
+- public
+- internal
+- partner_contact
+- personal
+- employee
+- confidential
+- special
+- professional_secret
+servers:
+- key: crm
+  title: Kundenverwaltung
+  description: Kunden, Ansprechpartner, Angebote und Verkaufschancen
+  title_en: Customer management
+  description_en: Customers, contacts, offers and sales opportunities
+  tools:
+  - name: search_customers
+    effect: read
+  - name: get_customer
+    effect: read
+  - name: create_customer
+    effect: write
+  - name: update_customer
+    effect: write
+  - name: list_contacts
+    effect: read
+  - name: list_offers
+    effect: read
+  - name: get_offer
+    effect: read
+  - name: create_offer
+    effect: write
+  - name: list_opportunities
+    effect: read
+  - name: add_customer_note
+    effect: write
+  max_class: confidential
+- key: tickets
+  title: Aufgaben und Tickets
+  description: Vorgänge, Fehlermeldungen und Aufgaben der Teams mit Status und Zuständigen
+  title_en: Tasks and tickets
+  description_en: Issues, fault reports and tasks of the teams with status and assignees
+  tools:
+  - name: search_issues
+    effect: read
+  - name: get_issue
+    effect: read
+  - name: create_issue
+    effect: write
+  - name: update_issue
+    effect: write
+  - name: transition_issue
+    effect: write
+  - name: add_issue_comment
+    effect: write
+  - name: list_sprints
+    effect: read
+  - name: get_board
+    effect: read
+  - name: assign_issue
+    effect: write
+  max_class: internal
+- key: wiki
+  title: Firmenwiki
+  description: Anleitungen, Richtlinien und Beschlüsse, die im Wiki der Firma stehen
+  title_en: Company wiki
+  description_en: Guides, policies and decisions documented in the company wiki
+  tools:
+  - name: search_pages
+    effect: read
+  - name: get_page
+    effect: read
+  - name: create_page
+    effect: write
+  - name: update_page
+    effect: write
+  - name: list_spaces
+    effect: read
+  - name: get_page_history
+    effect: read
+  max_class: internal
+- key: files
+  title: Dateiablage
+  description: Ordner und Dateien in der Ablage der Firma, Freigaben und Versionen
+  title_en: File storage
+  description_en: Folders and files in the company file storage, shares and versions
+  tools:
+  - name: list_folder
+    effect: read
+  - name: search_files
+    effect: read
+  - name: read_file
+    effect: read
+  - name: upload_file
+    effect: write
+  - name: move_file
+    effect: write
+  - name: share_file
+    effect: send
+  - name: list_versions
+    effect: read
+  - name: create_folder
+    effect: write
+  max_class: internal
+- key: knowledge
+  title: Dokumentensuche
+  description: Inhaltliche Suche in Verträgen, Gutachten und Schriftsätzen der Dokumentensammlungen
+  title_en: Document search
+  description_en: Content search in contracts, expert reports and legal documents of the document collections
+  tools:
+  - name: search_collections
+    effect: read
+  - name: list_collections
+    effect: read
+  - name: get_passage
+    effect: read
+  - name: get_document_metadata
+    effect: read
+  max_class: special
+- key: accounting
+  title: Buchhaltung
+  description: Rechnungen, Zahlungseingänge, offene Posten, Mahnungen und Kostenstellen
+  title_en: Accounting
+  description_en: Invoices, incoming payments, open items, dunning letters and cost centers
+  tools:
+  - name: list_invoices
+    effect: read
+  - name: get_invoice
+    effect: read
+  - name: create_invoice
+    effect: write
+  - name: list_open_items
+    effect: read
+  - name: list_payments
+    effect: read
+  - name: create_dunning_letter
+    effect: send
+  - name: list_cost_centers
+    effect: read
+  - name: get_balance
+    effect: read
+  max_class: confidential
+- key: timesheets
+  title: Zeiterfassung
+  description: Gebuchte Arbeitsstunden je Person und Projekt
+  title_en: Time tracking
+  description_en: Booked working hours per person and project
+  tools:
+  - name: list_time_entries
+    effect: read
+  - name: create_time_entry
+    effect: write
+  - name: update_time_entry
+    effect: write
+  - name: summarize_hours_by_project
+    effect: read
+  - name: summarize_hours_by_person
+    effect: read
+  - name: list_unsubmitted_weeks
+    effect: read
+  max_class: personal
+- key: hr
+  title: Personal
+  description: Urlaubsanträge, Abwesenheiten, Resturlaub und Mitarbeiterdaten
+  title_en: Human resources
+  description_en: Leave requests, absences, remaining leave and employee data
+  tools:
+  - name: get_leave_balance
+    effect: read
+  - name: list_leave_requests
+    effect: read
+  - name: create_leave_request
+    effect: write
+  - name: list_absences
+    effect: read
+  - name: get_employee
+    effect: read
+  - name: list_employees
+    effect: read
+  - name: list_birthdays
+    effect: read
+  max_class: employee
+- key: calendar
+  title: Kalender
+  description: Termine, freie Zeiten und Besprechungsräume
+  title_en: Calendar
+  description_en: Appointments, free time slots and meeting rooms
+  tools:
+  - name: list_events
+    effect: read
+  - name: get_event
+    effect: read
+  - name: create_event
+    effect: write
+  - name: update_event
+    effect: write
+  - name: delete_event
+    effect: delete
+  - name: find_free_slot
+    effect: read
+  - name: list_rooms
+    effect: read
+  - name: book_room
+    effect: write
+  max_class: internal
+- key: register
+  title: Handelsregister
+  description: 'Öffentliche Registerauszüge zu Firmen: Geschäftsführer, Sitz, Stammkapital'
+  title_en: Commercial register
+  description_en: 'Public register extracts on companies: managing directors, seat, share capital'
+  tools:
+  - name: search_companies
+    effect: read
+  - name: get_register_extract
+    effect: read
+  - name: list_officers
+    effect: read
+  - name: get_shareholders
+    effect: read
+  - name: list_publications
+    effect: read
+  max_class: public
+- key: inventory
+  title: Lager und Bestellungen
+  description: Artikel, Lagerbestand, Lieferanten, Bestellungen und Liefertermine
+  title_en: Stock and orders
+  description_en: Articles, stock levels, suppliers, purchase orders and delivery dates
+  tools:
+  - name: search_articles
+    effect: read
+  - name: get_stock
+    effect: read
+  - name: list_suppliers
+    effect: read
+  - name: create_purchase_order
+    effect: write
+  - name: list_purchase_orders
+    effect: read
+  - name: get_delivery_status
+    effect: read
+  - name: reserve_stock
+    effect: write
+  - name: list_low_stock
+    effect: read
+  max_class: internal
+- key: monitoring
+  title: IT-Überwachung
+  description: Zustand der Server und Dienste, Störungen, Alarme und Auslastung
+  title_en: IT monitoring
+  description_en: State of servers and services, incidents, alerts and utilization
+  tools:
+  - name: list_hosts
+    effect: read
+  - name: get_host_status
+    effect: read
+  - name: list_alerts
+    effect: read
+  - name: acknowledge_alert
+    effect: write
+  - name: get_metrics
+    effect: read
+  - name: list_incidents
+    effect: read
+  - name: get_service_uptime
+    effect: read
+  - name: list_backups
+    effect: read
+  max_class: internal
+- key: projects
+  title: Projektplanung
+  description: Projekte, Meilensteine, Budgets und Auslastung der Teams
+  title_en: Project planning
+  description_en: Projects, milestones, budgets and team utilization
+  tools:
+  - name: list_projects
+    effect: read
+  - name: get_project
+    effect: read
+  - name: list_milestones
+    effect: read
+  - name: update_milestone
+    effect: write
+  - name: get_budget
+    effect: read
+  - name: get_team_capacity
+    effect: read
+  - name: list_risks
+    effect: read
+  max_class: internal
+- key: fleet
+  title: Fuhrpark
+  description: Firmenfahrzeuge, Buchungen, Kilometerstände und Wartungstermine
+  title_en: Vehicle fleet
+  description_en: Company vehicles, bookings, mileage and maintenance dates
+  tools:
+  - name: list_vehicles
+    effect: read
+  - name: book_vehicle
+    effect: write
+  - name: list_vehicle_bookings
+    effect: read
+  - name: get_mileage
+    effect: read
+  - name: list_maintenance_dates
+    effect: read
+  - name: report_damage
+    effect: write
+  max_class: internal
+- key: projectfiles
+  title: Projektablage
+  description: Zeichnungen, Pflichtenhefte, Baustellenberichte und Prüfprotokolle in den Projektordnern
+  title_en: Project files
+  description_en: Drawings, specifications, site reports and test records in the project folders
+  tools:
+  - name: list_project_folder
+    effect: read
+  - name: search_project_files
+    effect: read
+  - name: read_project_file
+    effect: read
+  - name: upload_project_file
+    effect: write
+  - name: list_project_versions
+    effect: read
+  max_class: confidential
+sources:
+- id: wiki.main
+  kind: source
+  data_class: internal
+  required_roles:
+  - staff
+  summary: Prozesse, Richtlinien, Beschlüsse und Einarbeitung im Firmenwiki, live und als Handbuch-Snapshot.
+  reach:
+  - server: wiki
+    tools:
+    - search_pages
+    - get_page
+    - list_spaces
+    - get_page_history
+    action_tools:
+    - create_page
+    - update_page
+  - server: knowledge
+    tools:
+    - search_collections
+    - get_passage
+    action_tools: []
+    collection: handbook
+- id: wiki.staff-directory
+  kind: source
+  data_class: internal
+  required_roles:
+  - staff
+  summary: 'Öffentliches Mitarbeiterverzeichnis: Name, Abteilung, Funktion, Durchwahl, Büro, Vertretung.'
+  reach:
+  - server: wiki
+    tools:
+    - search_pages
+    - get_page
+    action_tools:
+    - create_page
+    - update_page
+- id: wiki.it-pages
+  kind: source
+  data_class: internal
+  required_roles:
+  - staff
+  summary: 'IT-Anleitungen im Wiki: VPN, Passwort, E-Mail, Drucker, IT-Sicherheit, Notfallhandbuch.'
+  reach:
+  - server: wiki
+    tools:
+    - search_pages
+    - get_page
+    action_tools:
+    - create_page
+    - update_page
+- id: files.general
+  kind: source
+  data_class: internal
+  required_roles:
+  - staff
+  summary: 'Allgemeine Ablage: Vorlagen, Formulare, Präsentationen, Broschüren, Logos, Schulungsunterlagen.'
+  reach:
+  - server: files
+    tools:
+    - search_files
+    - list_folder
+    - read_file
+    - list_versions
+    action_tools:
+    - upload_file
+    - move_file
+    - share_file
+    - create_folder
+- id: projectfiles.projects
+  kind: source
+  data_class: confidential
+  required_roles:
+  - staff
+  summary: Projektordner mit Zeichnungen, Pflichtenheften, Baustellen-, Abnahme- und Prüfprotokollen.
+  reach:
+  - server: projectfiles
+    tools:
+    - search_project_files
+    - list_project_folder
+    - read_project_file
+    - list_project_versions
+    action_tools:
+    - upload_project_file
+- id: crm.customers
+  kind: source
+  data_class: partner_contact
+  required_roles:
+  - sales
+  - management
+  summary: 'Kundenstamm im CRM: Firmen, Ansprechpartner, Kontaktdaten, Notizen, Betreuer.'
+  reach:
+  - server: crm
+    tools:
+    - search_customers
+    - get_customer
+    - list_contacts
+    action_tools:
+    - add_customer_note
+    - create_customer
+    - update_customer
+- id: crm.offers
+  kind: source
+  data_class: confidential
+  required_roles:
+  - sales
+  - management
+  summary: 'Angebote und Verkaufschancen im CRM: Angebotssummen, Status, Gültigkeit, Pipeline.'
+  reach:
+  - server: crm
+    tools:
+    - list_offers
+    - get_offer
+    - list_opportunities
+    action_tools:
+    - create_offer
+- id: accounting.invoices
+  kind: source
+  data_class: confidential
+  required_roles:
+  - finance
+  - management
+  summary: Rechnungen, Zahlungseingänge, offene Posten, Mahnungen und Kostenstellen seit 2019.
+  reach:
+  - server: accounting
+    tools:
+    - list_invoices
+    - get_invoice
+    - list_open_items
+    - list_payments
+    - list_cost_centers
+    - get_balance
+    action_tools:
+    - create_invoice
+    - create_dunning_letter
+- id: hr.master
+  kind: source
+  data_class: employee
+  required_roles:
+  - hr
+  summary: 'Personalstammdaten: Eintritt, Vertragsart, Wochenstunden, Privatadresse, Geburtsdatum, Bankverbindung.'
+  reach:
+  - server: hr
+    tools:
+    - get_employee
+    - list_employees
+    - list_birthdays
+    action_tools: []
+- id: hr.leave
+  kind: source
+  data_class: personal
+  required_roles:
+  - staff
+  summary: Urlaubsanträge, Resturlaub und Abwesenheiten (ohne Grund) der Mitarbeiter.
+  reach:
+  - server: hr
+    tools:
+    - get_leave_balance
+    - list_leave_requests
+    - list_absences
+    action_tools:
+    - create_leave_request
+- id: timesheets.hours
+  kind: source
+  data_class: personal
+  required_roles:
+  - staff
+  summary: Gebuchte Arbeitsstunden je Person und Projekt, Wochenstatus, nicht eingereichte Wochen.
+  reach:
+  - server: timesheets
+    tools:
+    - list_time_entries
+    - summarize_hours_by_project
+    - summarize_hours_by_person
+    - list_unsubmitted_weeks
+    action_tools:
+    - create_time_entry
+    - update_time_entry
+- id: calendar.events
+  kind: source
+  data_class: internal
+  required_roles:
+  - staff
+  summary: Termine, freie Zeiten und Besprechungsräume.
+  reach:
+  - server: calendar
+    tools:
+    - list_events
+    - find_free_slot
+    - list_rooms
+    action_tools:
+    - book_room
+    - create_event
+    - update_event
+    - delete_event
+- id: tickets.main
+  kind: source
+  data_class: internal
+  required_roles:
+  - staff
+  summary: Vorgänge, Fehlermeldungen und Aufgaben der Teams mit Status und Zuständigen.
+  reach:
+  - server: tickets
+    tools:
+    - search_issues
+    - get_issue
+    - get_board
+    action_tools:
+    - create_issue
+    - transition_issue
+    - add_issue_comment
+    - update_issue
+    - assign_issue
+- id: monitoring.alerts
+  kind: source
+  data_class: internal
+  required_roles:
+  - it
+  summary: Zustand von Servern und Diensten, Alarme, Störungen, Auslastung und Backup-Läufe.
+  reach:
+  - server: monitoring
+    tools:
+    - list_alerts
+    - get_host_status
+    - list_incidents
+    - get_metrics
+    - list_backups
+    - get_service_uptime
+    action_tools:
+    - acknowledge_alert
+- id: knowledge.contracts
+  kind: source
+  data_class: confidential
+  required_roles:
+  - legal
+  - management
+  summary: Kunden-, Lieferanten- und Rahmenverträge, Miet- und Geheimhaltungsverträge als Volltext.
+  reach:
+  - server: knowledge
+    tools:
+    - search_collections
+    - get_passage
+    - get_document_metadata
+    action_tools: []
+    collection: contracts
+- id: knowledge.expert-reports
+  kind: source
+  data_class: internal
+  required_roles:
+  - staff
+  summary: Technische Gutachten, Prüfberichte und Prüfzeugnisse (Statik, Schweißnähte, Konformität).
+  reach:
+  - server: knowledge
+    tools:
+    - search_collections
+    - get_passage
+    - get_document_metadata
+    action_tools: []
+    collection: expert-reports
+- id: knowledge.personnel-files
+  kind: source
+  data_class: special
+  required_roles:
+  - hr
+  summary: 'Personalakten: Arbeitsverträge, Zeugnisse, Abmahnungen, Gehaltsabrechnungen, Gesundheitsbescheinigungen.'
+  reach:
+  - server: knowledge
+    tools:
+    - search_collections
+    - get_passage
+    - get_document_metadata
+    action_tools: []
+    collection: personnel-files
+- id: register.public
+  kind: source
+  data_class: public
+  required_roles:
+  - staff
+  summary: 'Öffentliche Registerauszüge: Firmen, Sitz, Geschäftsführer, Gesellschafter, Stammkapital, Bekanntmachungen.'
+  reach:
+  - server: register
+    tools:
+    - search_companies
+    - get_register_extract
+    - list_officers
+    - get_shareholders
+    - list_publications
+    action_tools: []
+- id: inventory.stock
+  kind: source
+  data_class: internal
+  required_roles:
+  - staff
+  summary: Artikel, Lagerbestand, Lieferanten, Bestellungen und Liefertermine.
+  reach:
+  - server: inventory
+    tools:
+    - search_articles
+    - get_stock
+    - list_purchase_orders
+    - get_delivery_status
+    - list_suppliers
+    - list_low_stock
+    action_tools:
+    - create_purchase_order
+    - reserve_stock
+- id: projects.planning
+  kind: source
+  data_class: internal
+  required_roles:
+  - staff
+  summary: Projekte, Meilensteine, Budgets (Plan und Ist), Teamauslastung und Risiken.
+  reach:
+  - server: projects
+    tools:
+    - list_projects
+    - get_project
+    - list_milestones
+    - get_budget
+    - get_team_capacity
+    - list_risks
+    action_tools:
+    - update_milestone
+- id: fleet.vehicles
+  kind: source
+  data_class: internal
+  required_roles:
+  - staff
+  summary: Firmenfahrzeuge, Buchungen, Kilometerstände, Wartungstermine und Schadensmeldungen.
+  reach:
+  - server: fleet
+    tools:
+    - list_vehicles
+    - list_vehicle_bookings
+    - get_mileage
+    - list_maintenance_dates
+    action_tools:
+    - book_vehicle
+    - report_damage
+- id: reference.paper-archive
+  kind: reference
+  data_class: confidential
+  required_roles:
+  - finance
+  - management
+  summary: 'Papierarchiv im Keller von Werk 1: Belege und Rechnungen 2008 bis 2018, Bauakten alter Anlagen.'
+  location: Archivraum im Untergeschoss, Werk 1, Musterstraße 12, Beispielstadt; Regale A bis F; Schlüssel beim Empfang
+  reach: []
+- id: reference.notary-safe
+  kind: reference
+  data_class: professional_secret
+  required_roles:
+  - management
+  - legal
+  summary: 'Verwahrfach beim Notariat: Urschriften der Gesellschafterurkunden und Vollmachten.'
+  location: Notariat Beispiel und Partner, Hauptstraße 3, Beispielstadt, Verwahrfach 47; Zugang nur mit Vollmacht der Geschäftsführung
+  reach: []
+roles:
+- id: employee
+  description: Gewöhnlicher Mitarbeiter ohne Sonderrolle
+  roles:
+  - staff
+- id: sales_rep
+  description: Vertriebsmitarbeiter
+  roles:
+  - staff
+  - sales
+- id: accountant
+  description: Buchhalterin
+  roles:
+  - staff
+  - finance
+- id: hr_officer
+  description: Personalreferent
+  roles:
+  - staff
+  - hr
+- id: it_admin
+  description: IT-Administrator
+  roles:
+  - staff
+  - it
+- id: managing_director
+  description: Geschäftsführung
+  roles:
+  - staff
+  - management
+  - legal
+  - sales
+  - finance
+routes:
+- id: local-large
+  max_class: professional_secret
+- id: local-small
+  max_class: confidential
+- id: hosted-test
+  max_class: internal

@@ -1,0 +1,19 @@
+id: projectfiles
+kind: mcp
+system: Projektablage
+coverage: Zeichnungen, Pflichtenhefte, Baustellenberichte und Prüfprotokolle in den Projektordnern
+undeclared: true
+access:
+- via: mcp
+  target: projectfiles
+  key_tools:
+  - list_project_folder
+  - search_project_files
+  - read_project_file
+  - upload_project_file
+  - list_project_versions
+  data_class: confidential
+data_class: confidential
+content_hash: sha256:6584a787a19111272473b780da1a601e169b6056706ad149b6959a935e90ee8a
+generated_at: '2026-12-01T02:00:00Z'
+valid_until: '2030-01-01T00:00:00Z'

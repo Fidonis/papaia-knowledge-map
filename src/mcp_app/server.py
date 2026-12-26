@@ -12,7 +12,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 
 from auth.authz import AllowListSource, JwksFetcher, ServerAuthz, log_audit_row
-from config import Settings
+from config import ConfigError, Settings
 from mapstore.loader import MapStore
 from routing.embedder import build_embedder
 from routing.engine import RoutingEngine
@@ -28,10 +28,19 @@ logger = logging.getLogger(__name__)
 
 
 def create_service(settings: Settings, store: MapStore) -> MapService:
-    embedder = build_embedder(
-        settings.embedding_api_url,
-        settings.embedding_api_key,
-        settings.embedding_model,
+    if settings.ranking == "embedding" and not settings.embedding_api_url:
+        raise ConfigError("KM_RANKING=embedding requires KM_EMBEDDING_API_URL")
+    # `lexical`: no embedder at all, so no request ever reaches the endpoint
+    # (routing, agents, the draft check of the entry editor all rank through
+    # the engine).
+    embedder = (
+        None
+        if settings.ranking == "lexical"
+        else build_embedder(
+            settings.embedding_api_url,
+            settings.embedding_api_key,
+            settings.embedding_model,
+        )
     )
     engine = RoutingEngine(
         store,
@@ -96,6 +105,7 @@ def create_app(settings: Settings, *, authz: ServerAuthz | None = None) -> Starl
         self_audience=settings.oidc_audience,
     )
     service = create_service(settings, store)
+    store.limits_state()  # logs one line when the configured catalog is unusable
     mcp = create_mcp(service)
 
     app: Starlette = mcp.http_app(path=settings.mcp_path, transport="streamable-http")

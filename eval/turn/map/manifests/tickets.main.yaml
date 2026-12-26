@@ -1,0 +1,71 @@
+id: tickets.main
+kind: source
+system: Tickets und Aufgaben
+coverage: 'Tickets der Teams (IT, Konstruktion, Service): Fehlermeldungen, Änderungswünsche und Aufgaben mit Status, Bearbeiter, Kommentaren, Sprints und Boards. Hier steht, wer woran arbeitet, nicht, wie der Systemzustand gerade ist.'
+topics:
+- id: tickets.issues
+  label: Tickets und Vorgänge
+  synonyms:
+  - Ticket
+  - Vorgang
+  - Störungsmeldung
+  - Fehlermeldung
+  - Bug
+  - Änderungswunsch
+- id: tickets.status
+  label: Bearbeitungsstand
+  synonyms:
+  - Status
+  - Bearbeiter
+  - zugewiesen
+  - erledigt
+  - wer kümmert sich
+- id: tickets.boards
+  label: Boards und Sprints
+  synonyms:
+  - Board
+  - Sprint
+  - Backlog
+  - Kanban
+not_covered:
+- what: aktuelle Alarme und Zustand von Servern
+  instead: monitoring.alerts
+- what: Anleitungen und Lösungen zu IT-Problemen
+  instead: wiki.it-pages
+- what: Projektmeilensteine
+  instead: projects.planning
+example_queries:
+- Was ist aus meinem Ticket zum Druckerproblem geworden?
+- Welche offenen Tickets hat das Service-Team?
+- Wer bearbeitet die Störung im Lagerverwaltungssystem?
+- 'Lege ein Ticket an: Bildschirm im Büro 2.14 flackert.'
+- Was steht im aktuellen Sprint des Konstruktionsteams?
+counter_examples:
+- Läuft der Dateiserver gerade?
+- Wie richte ich den Drucker ein?
+required_roles:
+- staff
+on_denied: hidden
+source_of_truth_for:
+- tickets.issues
+- tickets.status
+data_class: internal
+access:
+- via: mcp
+  target: tickets
+  key_tools:
+  - search_issues
+  - get_issue
+  - get_board
+  action_tools:
+  - create_issue
+  - transition_issue
+  - add_issue_comment
+  - update_issue
+  - assign_issue
+  best_for: Tickets nach Person, Team oder Status, Bearbeitungsstand
+  freshness: live
+  data_class: internal
+content_hash: sha256:ad2a7a7b1f8e1b75574295eec2189122f5650f84e28f1dc76433cd38c5dfdb64
+generated_at: '2026-12-01T02:00:00Z'
+valid_until: '2030-01-01T00:00:00Z'

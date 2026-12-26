@@ -1,0 +1,66 @@
+id: fleet.vehicles
+kind: source
+system: Fuhrpark
+coverage: Firmenfahrzeuge mit Buchungen, Kilometerständen, Wartungs- und Prüfterminen sowie Schadensmeldungen.
+topics:
+- id: fleet.vehicles
+  label: Fahrzeuge
+  synonyms:
+  - Firmenwagen
+  - Firmenbus
+  - Dienstwagen
+  - Transporter
+- id: fleet.bookings
+  label: Fahrzeugbuchung
+  synonyms:
+  - Fahrzeug buchen
+  - Wagen reservieren
+  - Fahrzeug frei
+- id: fleet.maintenance
+  label: Wartung und Prüfung
+  synonyms:
+  - TÜV-Termin Fahrzeug
+  - Inspektion
+  - Reifenwechsel
+  - Kilometerstand
+- id: fleet.damage
+  label: Schäden
+  synonyms:
+  - Unfall
+  - Kratzer
+  - Schaden melden
+not_covered:
+- what: Reisekostenregelung und Fahrtkostenabrechnung
+  instead: wiki.main
+- what: Besprechungsräume und Termine
+  instead: calendar.events
+example_queries:
+- Ist der Firmenbus am Freitag frei?
+- Wann ist der nächste Wartungstermin für den Transporter?
+- Wie hoch ist der Kilometerstand des Dienstwagens von Herrn Beispiel?
+- Ich möchte einen Kratzer am Firmenwagen melden.
+- Reserviere mir ein Fahrzeug für die Fahrt zum Kunden am Dienstag.
+counter_examples:
+- Wie rechne ich Fahrtkosten ab?
+- Ist der Besprechungsraum Rhein frei?
+required_roles:
+- staff
+on_denied: hidden
+data_class: internal
+access:
+- via: mcp
+  target: fleet
+  key_tools:
+  - list_vehicles
+  - list_vehicle_bookings
+  - get_mileage
+  - list_maintenance_dates
+  action_tools:
+  - book_vehicle
+  - report_damage
+  best_for: Fahrzeuge buchen und Wartungstermine ansehen
+  freshness: live
+  data_class: internal
+content_hash: sha256:fe69e0a0c6734ff58ac803a399f481bee03a72ebd1aabcc7411572935a639012
+generated_at: '2026-12-01T02:00:00Z'
+valid_until: '2030-01-01T00:00:00Z'

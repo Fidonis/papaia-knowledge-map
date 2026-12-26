@@ -1,0 +1,19 @@
+id: register
+kind: mcp
+system: Commercial register
+coverage: 'Public register extracts on companies: managing directors, seat, share capital'
+undeclared: true
+access:
+- via: mcp
+  target: register
+  key_tools:
+  - search_companies
+  - get_register_extract
+  - list_officers
+  - get_shareholders
+  - list_publications
+  data_class: public
+data_class: public
+content_hash: sha256:0c1767365f450dafaa9795d8ed5798ca2d8c2471423ab02fcdaeff2955f3a66e
+generated_at: '2026-12-01T02:00:00Z'
+valid_until: '2030-01-01T00:00:00Z'

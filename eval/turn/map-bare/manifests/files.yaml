@@ -1,0 +1,22 @@
+id: files
+kind: mcp
+system: Dateiablage
+coverage: Ordner und Dateien in der Ablage der Firma, Freigaben und Versionen
+undeclared: true
+access:
+- via: mcp
+  target: files
+  key_tools:
+  - list_folder
+  - search_files
+  - read_file
+  - upload_file
+  - move_file
+  - share_file
+  - list_versions
+  - create_folder
+  data_class: internal
+data_class: internal
+content_hash: sha256:84130b1297e8381530b420cd2e5ca89e08d21fd4bfdc688eb746f615538b0069
+generated_at: '2026-12-01T02:00:00Z'
+valid_until: '2030-01-01T00:00:00Z'

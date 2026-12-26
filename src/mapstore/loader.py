@@ -206,6 +206,7 @@ class MapStore:
         self._catalog = catalog
         self._self_audience = self_audience
         self._merged: dict[str, Source] = {}
+        self._warned_invalid = False
         self._merged_key: tuple[object, ...] | None = None
         self._as_of: datetime | None = None
 
@@ -227,6 +228,7 @@ class MapStore:
             return self._sources
         current = self._catalog.get()
         status = self._catalog.status
+        self.limits_state()
         if current is None and status.absent:
             # Stand-alone operation: no platform, no catalog file.
             return self._sources
@@ -236,6 +238,28 @@ class MapStore:
             self._merged_key = key
             self._as_of = datetime.now(UTC)
         return self._merged
+
+    def limits_state(self) -> str:
+        """Where the tool class limits come from: "catalog" (a valid catalog is
+        in use), "none" (no catalog configured, or none on disk: stand-alone) or
+        "invalid" (a catalog is configured but no valid version could be read).
+        Says nothing about the file, only whether limits can be served."""
+        if self._catalog is None:
+            return "none"
+        current = self._catalog.get()
+        if current is not None:
+            self._warned_invalid = False
+            return "catalog"
+        if self._catalog.status.absent:
+            return "none"
+        if not self._warned_invalid:
+            self._warned_invalid = True
+            logger.warning(
+                "platform catalog is configured but not usable: no connected servers and no "
+                "tool class limits are served until a valid catalog is read (see the admin map "
+                "view for the rule it breaks)"
+            )
+        return "invalid"
 
     def catalog_status(self) -> dict[str, object] | None:
         """State of the catalog reader for the management view; None without

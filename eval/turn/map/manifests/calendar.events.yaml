@@ -1,0 +1,63 @@
+id: calendar.events
+kind: source
+system: Kalender
+coverage: Termine und Besprechungen der Mitarbeiter, freie Zeitfenster für Besprechungen und die Besprechungsräume mit Buchung.
+topics:
+- id: cal.events
+  label: Termine
+  synonyms:
+  - Termin
+  - Besprechung
+  - Meeting
+  - Jour fixe
+- id: cal.free
+  label: Freie Zeiten
+  synonyms:
+  - freier Termin
+  - Verfügbarkeit
+  - wann hat Zeit
+  - Slot finden
+- id: cal.rooms
+  label: Besprechungsräume
+  synonyms:
+  - Raum buchen
+  - Sitzungsraum
+  - Konferenzraum
+  - Raum frei
+not_covered:
+- what: Urlaub und Abwesenheiten
+  instead: hr.leave
+- what: Fahrzeugbuchungen
+  instead: fleet.vehicles
+- what: Projektmeilensteine und Liefertermine
+  instead: projects.planning
+example_queries:
+- Habe ich morgen einen Termin mit dem Vertrieb?
+- Wann haben Herr Beispiel und ich diese Woche gleichzeitig Zeit?
+- Buche mir den Raum Rhein für 14 Uhr.
+- Was steht nächste Woche in meinem Kalender?
+counter_examples:
+- Wann ist der Abnahmetermin für das Projekt P-2026-014?
+- Ist der Firmenbus am Freitag frei?
+required_roles:
+- staff
+on_denied: hidden
+data_class: internal
+access:
+- via: mcp
+  target: calendar
+  key_tools:
+  - list_events
+  - find_free_slot
+  - list_rooms
+  action_tools:
+  - book_room
+  - create_event
+  - update_event
+  - delete_event
+  best_for: eigene Termine, gemeinsame freie Zeiten, Räume
+  freshness: live
+  data_class: internal
+content_hash: sha256:2e3267944a5f581b7b725619f7c43dc344f2cfec6789946e703b351d57694174
+generated_at: '2026-12-01T02:00:00Z'
+valid_until: '2030-01-01T00:00:00Z'

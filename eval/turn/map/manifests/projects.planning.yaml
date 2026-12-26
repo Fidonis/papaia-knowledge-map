@@ -1,0 +1,76 @@
+id: projects.planning
+kind: source
+system: Projektplanung
+coverage: 'Projektplanung: Projekte mit Meilensteinen und Terminen, Budgets im Plan-Ist-Vergleich, geplante Teamauslastung und Projektrisiken. Hier steht der Plan, die tatsächlich gebuchten Stunden stehen in der Zeiterfassung.'
+topics:
+- id: project.schedule
+  label: Termine und Meilensteine
+  synonyms:
+  - Meilenstein
+  - Terminplan
+  - Abnahmetermin
+  - Liefertermin Projekt
+  - Projektstand
+- id: project.budget
+  label: Projektbudget
+  synonyms:
+  - Budget
+  - Plan-Ist
+  - Kostenrahmen
+  - wie viel Budget übrig
+- id: project.capacity
+  label: Teamauslastung
+  synonyms:
+  - Auslastung
+  - Kapazität
+  - Ressourcenplanung
+  - wer hat Zeit im Team
+- id: project.risks
+  label: Projektrisiken
+  synonyms:
+  - Risiko
+  - Risikoliste
+  - Projektrisiken
+not_covered:
+- what: Zeichnungen, Pflichtenhefte und Protokolle des Projekts
+  instead: projectfiles.projects
+- what: tatsächlich gebuchte Stunden
+  instead: timesheets.hours
+- what: Rechnungen an den Projektkunden
+  instead: accounting.invoices
+- what: Angebote vor Auftragserteilung
+  instead: crm.offers
+example_queries:
+- Wann ist der nächste Meilenstein im Projekt P-2026-014?
+- Wie viel Budget ist bei der Lagerhalle Süd noch übrig?
+- Welche Projekte laufen gerade im Bereich Sondermaschinenbau?
+- Wie ist die Teamauslastung der Konstruktion im Mai?
+- Welche Risiken sind für die Förderstrecke eingetragen?
+counter_examples:
+- Wo liegt das Pflichtenheft zu P-2026-014?
+- Wie viele Stunden wurden bisher auf P-2026-014 gebucht?
+required_roles:
+- staff
+on_denied: hidden
+source_of_truth_for:
+- project.schedule
+- project.budget
+data_class: internal
+access:
+- via: mcp
+  target: projects
+  key_tools:
+  - list_projects
+  - get_project
+  - list_milestones
+  - get_budget
+  - get_team_capacity
+  - list_risks
+  action_tools:
+  - update_milestone
+  best_for: Termine, Budgets und Auslastung im Plan
+  freshness: live
+  data_class: internal
+content_hash: sha256:ce89ee3a6e8ffd0fbcaa6600cd970f0b33059b354213bf81fb6bb136fba151fc
+generated_at: '2026-12-01T02:00:00Z'
+valid_until: '2030-01-01T00:00:00Z'

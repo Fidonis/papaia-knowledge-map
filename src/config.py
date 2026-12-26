@@ -80,18 +80,31 @@ class Settings:
 
     # --- Routing ---
     # OpenAI-compatible embeddings endpoint (e.g. LiteLLM). When unset, the
-    # engine falls back to a deterministic lexical scorer, so the server keeps
-    # working on installations without an embedding model.
+    # engine ranks by a deterministic word matcher over the structured fields
+    # of each source (see routing/words.py), so the server keeps working on
+    # installations without an embedding model.
     embedding_api_url: str | None = None
     embedding_api_key: str | None = None
     embedding_model: str = "nomic-embed-text"
+    # Which ranking runs: `auto` (embedding when an endpoint is configured,
+    # else the word matcher), `lexical` (the word matcher always; the endpoint,
+    # if any, is never called) or `embedding` (requires an endpoint).
+    ranking: str = "auto"
+
+    @property
+    def effective_ranking(self) -> str:
+        """What actually ranks: "embedding" or "lexical" (the word matcher)."""
+        return "embedding" if self.embedding_api_url and self.ranking != "lexical" else "lexical"
     # Below this absolute relevance the server abstains instead of ranking:
     # a confidently wrong route is worse than an honest "no source matches".
     abstention_threshold: float = 0.25
-    # Separate floor for requests ranked by the lexical fallback: its score
-    # space is not the dense embedder's, so a threshold calibrated against
-    # embeddings would abstain on nearly everything during an outage.
-    lexical_abstention_threshold: float = 0.2
+    # Floor for requests ranked by the word matcher alone: no embedding
+    # endpoint is configured, or the endpoint failed for this request. Without
+    # an endpoint this is the only floor that applies (it used to be
+    # `abstention_threshold`, which no longer applies there). The score is the share of the
+    # need's rarity-weighted words a source accounts for, not a cosine, so a
+    # value calibrated against embeddings would be meaningless here.
+    lexical_abstention_threshold: float = 0.3
     # Two top candidates closer than this margin are reported as ambiguous
     # rather than silently resolved — genuine ambiguity is the caller's call.
     ambiguity_margin: float = 0.05
@@ -153,6 +166,9 @@ def admin_token_problem(token: str | None) -> str | None:
     if _PLACEHOLDER_TOKEN.search(token) or len(set(token)) < 6:
         return "looks like a placeholder"
     return None
+
+
+RANKINGS = ("auto", "lexical", "embedding")
 
 
 class ConfigError(Exception):
@@ -231,6 +247,11 @@ def get_settings() -> Settings:
     learning_mode = (_env("KM_LEARNING_MODE", "aggregate") or "aggregate").lower()
     if learning_mode not in ("off", "aggregate", "full"):
         raise ConfigError("KM_LEARNING_MODE must be one of off, aggregate, full")
+    ranking = (_env("KM_RANKING", "auto") or "auto").lower()
+    if ranking not in RANKINGS:
+        raise ConfigError(f"KM_RANKING must be one of {', '.join(RANKINGS)}")
+    if ranking == "embedding" and not _env("KM_EMBEDDING_API_URL"):
+        raise ConfigError("KM_RANKING=embedding requires KM_EMBEDDING_API_URL")
     return Settings(
         # Taken verbatim: the issuer must equal the `iss` claim exactly.
         oidc_issuer_url=issuer,
@@ -245,8 +266,9 @@ def get_settings() -> Settings:
         embedding_api_url=_env("KM_EMBEDDING_API_URL"),
         embedding_api_key=_env("KM_EMBEDDING_API_KEY"),
         embedding_model=_env("KM_EMBEDDING_MODEL", "nomic-embed-text") or "nomic-embed-text",
+        ranking=ranking,
         abstention_threshold=_env_float("KM_ABSTENTION_THRESHOLD", 0.25),
-        lexical_abstention_threshold=_env_float("KM_LEXICAL_ABSTENTION_THRESHOLD", 0.2),
+        lexical_abstention_threshold=_env_float("KM_LEXICAL_ABSTENTION_THRESHOLD", 0.3),
         ambiguity_margin=_env_float("KM_AMBIGUITY_MARGIN", 0.05),
         default_k=_env_int("KM_DEFAULT_K", 4, minimum=1),
         max_k=_env_int("KM_MAX_K", 8, minimum=1),

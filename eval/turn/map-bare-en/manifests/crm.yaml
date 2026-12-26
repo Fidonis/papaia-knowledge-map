@@ -1,0 +1,24 @@
+id: crm
+kind: mcp
+system: Customer management
+coverage: Customers, contacts, offers and sales opportunities
+undeclared: true
+access:
+- via: mcp
+  target: crm
+  key_tools:
+  - search_customers
+  - get_customer
+  - create_customer
+  - update_customer
+  - list_contacts
+  - list_offers
+  - get_offer
+  - create_offer
+  - list_opportunities
+  - add_customer_note
+  data_class: confidential
+data_class: confidential
+content_hash: sha256:f4d05d3059f1f0d6aa7e2e9c944c10ae300a8d2628bf4dd99bd842c0c87455ee
+generated_at: '2026-12-01T02:00:00Z'
+valid_until: '2030-01-01T00:00:00Z'

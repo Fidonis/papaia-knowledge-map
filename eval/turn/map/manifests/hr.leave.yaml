@@ -1,0 +1,64 @@
+id: hr.leave
+kind: source
+system: Urlaub und Abwesenheiten
+coverage: Urlaubsanträge und ihr Status, Resturlaub und Urlaubsanspruch, Abwesenheiten (nur als abwesend, ohne Grund) und Vertretungen. Mitarbeiter sehen ihre eigenen Daten, Vorgesetzte die ihres Teams.
+topics:
+- id: hr.leave
+  label: Urlaub
+  synonyms:
+  - Resturlaub
+  - Urlaubsanspruch
+  - Urlaubstage
+  - freie Tage
+- id: hr.requests
+  label: Urlaubsanträge
+  synonyms:
+  - Antrag
+  - genehmigt
+  - Urlaub beantragen
+  - Freigabe Urlaub
+- id: hr.absence
+  label: Abwesenheiten
+  synonyms:
+  - Fehlzeit
+  - wer ist nicht da
+  - abwesend
+  - Vertretung eingetragen
+not_covered:
+- what: Stammdaten, Vertragsdaten, Privatadresse
+  instead: hr.master
+- what: die Urlaubsregelung selbst (Anspruch laut Betriebsvereinbarung, Antragsverfahren)
+  instead: wiki.main
+- what: Termine und Besprechungen
+  instead: calendar.events
+- what: gebuchte Arbeitsstunden
+  instead: timesheets.hours
+example_queries:
+- Wurde mein Urlaubsantrag für August genehmigt?
+- Wer aus dem Team ist nächste Woche abwesend?
+- Ich möchte vom 3. bis 7. Februar Urlaub nehmen.
+- Welche Urlaubsanträge warten auf meine Freigabe?
+counter_examples:
+- Wie viele Urlaubstage stehen mir laut Betriebsvereinbarung zu?
+- Seit wann arbeitet Herr Beispiel bei uns?
+required_roles:
+- staff
+on_denied: hidden
+source_of_truth_for:
+- hr.leave
+data_class: personal
+access:
+- via: mcp
+  target: hr
+  key_tools:
+  - get_leave_balance
+  - list_leave_requests
+  - list_absences
+  action_tools:
+  - create_leave_request
+  best_for: Resturlaub, Anträge und Abwesenheiten abfragen oder beantragen
+  freshness: live
+  data_class: personal
+content_hash: sha256:5ab2ad821bd9e7665835f61fd720c62b6b2eb0c2b5a75eb61fc10bcff3aac73f
+generated_at: '2026-12-01T02:00:00Z'
+valid_until: '2030-01-01T00:00:00Z'

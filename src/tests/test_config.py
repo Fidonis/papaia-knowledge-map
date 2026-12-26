@@ -69,3 +69,20 @@ def test_upstream_origins_are_read_as_json(env) -> None:
 def test_invalid_settings_stop_the_server(env, values) -> None:
     with pytest.raises(ConfigError):
         env(**values)
+
+
+def test_ranking_defaults_to_auto_and_is_validated(env, monkeypatch) -> None:
+    assert env().ranking == "auto"
+    assert env(KM_RANKING="LEXICAL").ranking == "lexical"
+    with pytest.raises(ConfigError):
+        env(KM_RANKING="vector")
+    monkeypatch.delenv("KM_EMBEDDING_API_URL", raising=False)
+    with pytest.raises(ConfigError):
+        env(KM_RANKING="embedding")
+    assert env(KM_RANKING="embedding", KM_EMBEDDING_API_URL="http://e/v1").ranking == "embedding"
+
+
+def test_effective_ranking_reports_what_ranks(env) -> None:
+    assert env().effective_ranking == "lexical"
+    assert env(KM_EMBEDDING_API_URL="http://e/v1").effective_ranking == "embedding"
+    assert env(KM_EMBEDDING_API_URL="http://e/v1", KM_RANKING="lexical").effective_ranking == "lexical"

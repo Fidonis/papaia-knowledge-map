@@ -9,8 +9,8 @@ question `roles`), entry kinds, abstention codes, both abstention floors — and
 reports Hit@1/Hit@3 (single), completeness@3 (multi), MRR and abstention
 precision/recall/F1; for sets of ten or more questions also separately for
 the development and held-out parts (see src/evaluation.py). Uses the embedder
-configured through KM_EMBEDDING_*; without one it measures the lexical
-fallback — label results accordingly.
+configured through KM_EMBEDDING_*; without one it measures the word matcher
+— label results accordingly.
 """
 
 from __future__ import annotations

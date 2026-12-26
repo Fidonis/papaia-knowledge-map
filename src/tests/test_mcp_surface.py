@@ -26,6 +26,7 @@ async def test_surface_lists_tools_resource_and_prompt(make_map):
         "find_agent",
         "describe_source",
         "list_topics",
+        "list_candidates",
         "report_outcome",
         "describe_access",
         "check_access",
