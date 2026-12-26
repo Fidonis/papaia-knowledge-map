@@ -10,7 +10,7 @@ on the same candidate servers per question:
   turned into servers through their access path targets.
 - map-embed: the same engine with its embedding scorer, embedding through a gateway as the
   product's `ApiEmbedder` does (every answer cached on disk).
-- map-0.4.0: the engine and embedder of release 0.4.0 (hashed bag-of-tokens fallback), run
+- map-0.4.0: the engine and embedder of the 0.4.0 line before the word matcher (hashed bag-of-tokens fallback), run
   unchanged in a separate process from an export of that revision.
 - map-embed>model: the map with embeddings picks up to three candidates, the workplace's model
   choice decides among them.
@@ -51,6 +51,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 HERE = Path(__file__).resolve().parent
 SRC = HERE.parent.parent / "src"
@@ -114,7 +115,9 @@ DEFAULT_COMPARE = (
 QUERY_PREFIX = "search_query: "
 DOCUMENT_PREFIX = "search_document: "
 CACHE_ROOT = Path("/tmp/km-measure-cache")
-OLD_REF = "origin/releases/0.4.0"
+# The 0.4.0 line before the word matcher. A commit, not the release branch: the branch moves on,
+# and the arm would then compare this engine with itself.
+OLD_REF = "6e1eedfd492e1e1e4efb81656d317934c148a2b8"
 # Candidates the embedding map hands to the model in `map-embed>model`.
 HANDOVER = 3  # the same as MAX_PICKS, which `MapArm.decide` cuts at
 # Derived from the word search; they run with it.
@@ -902,6 +905,19 @@ def read_key(path: Path | None) -> str | None:
     return os.environ.get("CHAT_API_KEY") or None
 
 
+def embedding_key(chat_key: str | None, chat_url: str | None, embed_url: str | None) -> str | None:
+    """The key for the embeddings: EMBED_API_KEY when set, else the chat key, which is only sent
+    to the chat URL's own origin (or to `--embed-url` when there is no chat URL)."""
+    own = os.environ.get("EMBED_API_KEY")
+    if own:
+        return own
+    if chat_url and embed_url:
+        chat, embed = urlsplit(chat_url), urlsplit(embed_url)
+        if (chat.scheme, chat.netloc) != (embed.scheme, embed.netloc):
+            return None
+    return chat_key
+
+
 class CachingTransport(httpx.AsyncBaseTransport):
     """Sits under the product's own `ApiEmbedder` client: answers of `/embeddings` are kept on
     disk by a hash of the request body (model and input), so the embedder's code runs
@@ -1457,18 +1473,19 @@ def dir_sha256(directory: Path) -> str:
     """One hash over the relative paths and contents of all files below a directory."""
     digest = hashlib.sha256()
     for path in sorted(p for p in directory.rglob("*") if p.is_file()):
-        digest.update(str(path.relative_to(directory)).encode())
+        digest.update(path.relative_to(directory).as_posix().encode())
         digest.update(file_sha256(path).encode())
     return digest.hexdigest()
 
 
-def git_state() -> str:
-    """`git rev-parse --short HEAD`, plus "dirty" when the tree has changes."""
+def git_state(where: Path | None = None) -> str:
+    """`git rev-parse --short HEAD` of `where` (default: this harness), plus "dirty" when the
+    tree has changes."""
 
     def run(*cmd: str) -> str:
         return subprocess.run(  # noqa: S603 - fixed git commands
             ["git", *cmd],  # noqa: S607
-            cwd=HERE,
+            cwd=where or HERE,
             capture_output=True,
             text=True,
             check=True,
@@ -1660,6 +1677,10 @@ async def main(args: argparse.Namespace) -> int:
             inputs[f"{directory} (all files)"] = dir_sha256(directory)
     git_line = git_state()
     print(f"git: {git_line}")
+    workplace_line = None
+    if args.workplace_root is not None:
+        workplace_line = git_state(args.workplace_root)
+        print(f"workplace git: {workplace_line}")
     for name, digest in inputs.items():
         print(f"sha256 {digest}  {name}")
 
@@ -1672,17 +1693,18 @@ async def main(args: argparse.Namespace) -> int:
     notes = check_data(scn, questions)
 
     search = choice = None
-    if {"wordsearch", "model", "map-embed>model"} & set(methods):
+    model_arms = {m for m in methods if m == "model" or m.endswith(">model")}
+    if model_arms or "wordsearch" in methods:
         if args.workplace_root is None:
-            skipped.append("wordsearch, model, map-embed>model: no --workplace-root given")
+            skipped.append("wordsearch and model arms: no --workplace-root given")
         else:
             search, choice, why = load_workplace(args.workplace_root)
             if why:
-                skipped.append(f"wordsearch, model, map-embed>model: {why}")
+                skipped.append(f"wordsearch and model arms: {why}")
     chat_ready = choice is not None and bool(args.chat_url and args.chat_model)
-    if {"model", "map-embed>model"} & set(methods) and choice is not None:
+    if model_arms and choice is not None:
         if not (args.chat_url and args.chat_model):
-            skipped.append("model, map-embed>model: --chat-url and --chat-model are needed")
+            skipped.append("model arms: --chat-url and --chat-model are needed")
         elif args.model_description_chars:
             choice._DESCRIPTION_CHARS = args.model_description_chars  # noqa: SLF001
     key = read_key(args.api_key_file)
@@ -1691,6 +1713,8 @@ async def main(args: argparse.Namespace) -> int:
     embed_url = args.embed_url or (
         args.chat_url.rstrip("/").removesuffix("/chat/completions") if args.chat_url else None
     )
+
+    embed_key = embedding_key(key, args.chat_url, embed_url)
 
     rows: dict[str, list[Row]] = {}
     tuned: dict[str, Any] = {}
@@ -1975,7 +1999,8 @@ async def main(args: argparse.Namespace) -> int:
         )
         made_family["map"] = await run_family("map", inner, variants, top1=True)
         for variant, (_, arm) in made_family["map"].items():
-            await add_recall(f"map, word matcher/{variant}", arm, 0.0)
+            ranking = "word matcher" if inner is None else "embedding endpoint"
+            await add_recall(f"map, {ranking}/{variant}", arm, 0.0)
 
     made_embed = made_family
     transport: CachingTransport | None = None
@@ -1983,11 +2008,14 @@ async def main(args: argparse.Namespace) -> int:
     family_of |= {"map-embed-prefixed": "map-embed-prefixed"}
     family_of |= {"map-embed-prefixed>model": "map-embed-prefixed"}
     wants = {family_of[m] for m in methods if m in family_of}
-    if wants and not (embed_url and key):
-        skipped.append("map-embed*: --chat-url (or --embed-url) and a key are needed")
+    if wants and not (embed_url and embed_key):
+        skipped.append(
+            "map-embed*: --chat-url (or --embed-url) and a key are needed; an --embed-url on "
+            "another host than --chat-url takes its key from EMBED_API_KEY"
+        )
     elif wants:
         assert embed_url is not None
-        embedder, transport = cached_embedder(embed_url, args.embed_model, key, cache, stats)
+        embedder, transport = cached_embedder(embed_url, args.embed_model, embed_key, cache, stats)
         replay = lambda: transport.replay_extra  # noqa: E731
         arms_info["map-embed"] = (
             f"the engine's embedding scorer through the product's ApiEmbedder, model "
@@ -2132,7 +2160,8 @@ async def main(args: argparse.Namespace) -> int:
             f"{family}/described ranks the questions joined (the earlier ones and the last, as "
             f"the model sees them) and hands the model its top {HANDOVER} visible servers "
             "whatever they score (no floor, no abstention); the workplace's model choice, on "
-            "the described text cut at 500 characters, decides whether any of them is needed"
+            f"the described text cut at {args.model_description_chars or 500} characters, "
+            "decides whether any of them is needed"
         )
 
     if chat is not None:
@@ -2152,6 +2181,7 @@ async def main(args: argparse.Namespace) -> int:
             "tune_split": tune_split,
             "inputs": inputs,
             "git": git_line,
+            "workplace_git": workplace_line,
             "gateway": stats.as_dict(),
             "pairs": pairs,
             "recall": recalls,
@@ -2297,6 +2327,7 @@ def report(args, scn, questions, rows, tuned, arms_info, skipped, notes, meta) -
                 "ws_floor_grid": args.ws_floor_grid,
                 "ws_cut": WS_CUT,
                 "git": meta["git"],
+                "workplace_git": meta["workplace_git"],
                 "input_sha256": meta["inputs"],
             },
             "gateway": meta["gateway"],

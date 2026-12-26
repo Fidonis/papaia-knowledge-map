@@ -34,6 +34,11 @@ async def serve(old_src: Path, map_dir: Path) -> None:
 
     store = MapStore(map_dir)
     embedder = build_embedder(None, None, Settings.embedding_model)
+    if type(embedder).__name__ != "LexicalEmbedder":
+        raise RuntimeError(
+            "the export has no hashed bag-of-tokens embedder, so it is not the engine from "
+            "before the word matcher; check --old-ref or --old-src"
+        )
     engine = RoutingEngine(
         store,
         embedder,

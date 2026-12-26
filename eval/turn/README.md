@@ -13,6 +13,7 @@ and domains are invented; all data is synthetic.
   (`index.yaml`, `manifests/<id>.yaml`), described as a careful operator would.
 - `map-bare/`: the same servers without descriptions, built from the German catalog texts (see below).
 - `map-bare-en/`: like `map-bare/`, built from the English catalog texts (`title_en`, `description_en`).
+- `questions.json`: the splits `dev` and `holdout`; `questions-holdout2.json`: the split `holdout2`.
 
 ## Class scale
 
@@ -71,7 +72,8 @@ source path.
   embedding endpoint when `KM_EMBEDDING_API_URL` and `KM_EMBEDDING_MODEL` are set (key
   `KM_EMBEDDING_API_KEY`). The run says which one it used.
 - `map-embed`: the same engine with its embedding scorer, embedding through the gateway (see below).
-- `map-0.4.0`: the engine and embedder of release 0.4.0, unchanged (see below).
+- `map-0.4.0`: the engine and embedder of the 0.4.0 line before the word matcher, unchanged (see
+  below).
 - `map-embed>model`: the map with embeddings hands up to three candidates to the workplace's model
   choice (see below).
 - `baseline/none`: picks nothing, the score to beat on questions that need no tool.
@@ -81,9 +83,11 @@ names of the server) and `described` (for the map the `map/` directory; for the 
 model a text composed at run time from the manifests of `map/`: per source behind the server,
 coverage, topics with synonyms, example queries and not-covered notes with their target).
 All methods get the same candidates per question: the servers the question's role profile
-may use (a source behind the server is visible to the profile's roles). The workplace's
-code is imported at run time from a checkout (`--workplace-root`) and is not copied here;
-without the option `wordsearch` and `model` are skipped. Its model request cuts each
+may use (a source behind the server is visible to the profile's roles). The workplace is
+`Fidonis/papaia-work`: its code is imported at run time from a checkout (`--workplace-root`) that
+holds `scripts/tool-choice/measure.py` and `src/work-bff` (branch `releases/0.6.0` at the time of
+writing) and is not copied here. The checkout's revision is printed and written to `--json`.
+Without the option `wordsearch` and `model` are skipped. Its model request cuts each
 description at 500 characters, which shortens the described texts; `--model-description-chars`
 lifts that for the model arm.
 
@@ -133,15 +137,17 @@ requests the gateway answered, how many came from the cache and how long it wait
 - `map-embed/<variant>` (`described`, `bare-de`): the product's `ApiEmbedder`, built by its own
   `build_embedder`, with a caching transport under its HTTP client, so the embedder's code (body,
   shape check, normalisation) is unchanged. The model is `--embed-model` (default `nomic-embed-text`,
-  768 dimensions), the endpoint `--embed-url` (default: the base of `--chat-url`). The product sets
+  768 dimensions), the endpoint `--embed-url` (default: the base of `--chat-url`). The chat key is
+  reused on the host of `--chat-url` only; an endpoint on another host takes its key from
+  `EMBED_API_KEY`. The product sets
   no task prefixes, so none are sent: a need and a source's `routing_text` are embedded as they
   are. Floor and cut are tuned on dev as for `map`; `map-embed+default` runs the shipped floors
   (`KM_ABSTENTION_THRESHOLD`, 0.25 with an embedder). A request the embedder fails on is ranked by
   the word matcher alone by the engine itself and counted as `degraded`. Note the scale: without
   task prefixes the cosines of this model lie high and close together, so the useful floors are at
   the top of the shared floor grid; check the chosen floor against the grid's edge.
-- `map-0.4.0/<variant>` (`described`, `bare-de`): `git archive <--old-ref> src` (default
-  `origin/releases/0.4.0`) is unpacked into a temporary directory and `old_engine_worker.py` runs
+- `map-0.4.0/<variant>` (`described`, `bare-de`): `git archive <--old-ref> src` (default: commit
+  `6e1eedf`, the release branch before the word matcher) is unpacked into a temporary directory and `old_engine_worker.py` runs
   the release's own `config`, `mapstore`, `routing.embedder` and `routing.engine` in a separate
   process, one request at a time over a pipe. Without an embedding endpoint that release's own
   `build_embedder` returns its hashed bag-of-tokens embedder; the thresholds are the release's
@@ -199,7 +205,10 @@ McNemar test on the same questions. Further pairs are named with `--compare armA
 (repeatable, for example `model/described:map-embed/described`); these pairs are always printed:
 `model/described:model/bare-de`, `map-embed/described:map/described`,
 `map/described:map-0.4.0/described`, `map-embed>model/described:model/described`,
-`map-embed-prefixed/described:map-embed/described`, `model/described:wordsearch/bare-de`; they are printed per scored split
+`map-embed-prefixed/described:map-embed/described`, `model/described:wordsearch/bare-de`,
+`map-embed-prefixed>model/described:map-embed>model/described`,
+`map>model/described:model/described`,
+`map+default/described:map-0.4.0/described`; they are printed per scored split
 and written to `--json` under `comparisons`. With this many comparisons a single p-value near 0.05 is not
 evidence; the run prints that note.
 
@@ -216,7 +225,7 @@ readable list counts as missed and is shown separately in the notes, never as "n
 Token counts are shown when the endpoint reports them. The run also lists things in the data that
 look wrong (for example an expected server no profile can reach).
 
-From the repository root (on the dev VM, with the existing `src/.venv`):
+From the repository root, with the environment of `src/` (`uv sync`):
 
     src/.venv/bin/python eval/turn/measure.py --workplace-root <checkout of the workplace> \
         [--questions <file> ...] [--tune-split dev] [--report-split <name> ...] \
@@ -232,9 +241,21 @@ and exactly so on a rerun from the cache.
 
 ## Findings so far
 
-Caveat: one synthetic scenario, one embedding model (`nomic-embed-text`), development split. Measure on your own map before choosing `KM_RANKING`.
+Caveat: one synthetic scenario and one embedding model (`nomic-embed-text`). Measure on your own map
+before choosing `KM_RANKING`.
 
-- Recall of the expected server in the top 3 (development questions): embedding route 75 %, word matcher 90 %.
-- Abstention on questions that need no source: with the default floor the embedding route abstains correctly on 7 %, the word matcher on 74 %.
+- Recall of the expected server in the top 3 (split `dev`, the 93 questions that need a server):
+  embedding route 75 %, word matcher 90 %.
+- Abstention on questions that need no source, at the shipped floors (`map+default/described`): the
+  word matcher abstains correctly on 84 % of `dev` (47 of 56), 92 % of `holdout` (24 of 26) and
+  74 % of `holdout2` (31 of 42). With its default floor the embedding route was measured at 7 %.
+  The shipped floor of the word matcher (0.3) is also the one that tuning on `dev` picks, so read
+  the two other splits.
+
+The figures of the word matcher need no gateway:
+
+    src/.venv/bin/python eval/turn/measure.py --methods map \
+        --questions eval/turn/questions.json --questions eval/turn/questions-holdout2.json \
+        --report-split holdout --report-split holdout2
 - The engine halves a source's score on a negative-knowledge hit and, on the embedding route, counts stop words in that overlap; this pushed the right source out of the top three in 6 of 93 development questions. No fix in this change.
 - The embedding route's absolute floor does not separate questions that need a source from those that need none when the cosines are compressed.

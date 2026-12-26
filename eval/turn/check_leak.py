@@ -95,7 +95,7 @@ def drop_from(path: Path, doomed: set[str]) -> int:
     if in_list and kept_items == 0:
         out[index] = "example_queries: []\n"
     if removed:
-        path.write_text("".join(out), encoding="utf-8")
+        path.write_text("".join(out), encoding="utf-8", newline="")
     return removed
 
 
