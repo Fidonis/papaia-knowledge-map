@@ -1,6 +1,6 @@
 [project]
 name = "papaia-knowledge-map"
-version = "0.3.0"
+version = "0.4.0"
 description = "Knowledge-source directory for company assistants: an OIDC-secured MCP server that routes information needs to the right system."
 readme = "../README.md"
 requires-python = ">=3.12"
