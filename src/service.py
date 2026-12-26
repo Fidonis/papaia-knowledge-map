@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, replace
+from datetime import UTC, datetime
 
 from auth.models import Caller
 from config import Settings
@@ -60,6 +61,16 @@ MAX_NEEDS = 20
 # A draft probe tests a handful of example questions, not a gold set.
 MAX_PROBE_QUESTIONS = 10
 
+# The standard operations of kit exposes.v1 ("Rights check"): what a person may do here,
+# and whether they may do it on given entries. Rights come from the role trimming of
+# rbac.py alone; the map is maintained through the admin API only, so a person never
+# writes or deletes an entry, and anyone signed in may report outcomes.
+ACCESS_RIGHTS = ("read", "write", "delete")
+ACCESS_RESOURCE_TYPES = ("source",)
+MAX_CHECK_RESOURCES = 100
+# The id limit of the operation's schema; MAX_ID_LEN of the service is the tighter one.
+MAX_CHECK_ID_LEN = 255
+
 
 class InputError(ValueError):
     """A caller-supplied argument is missing, of the wrong type or too long."""
@@ -85,6 +96,39 @@ def check_k(value: object) -> int | None:
     if isinstance(value, bool) or not isinstance(value, int):
         raise InputError("k must be an integer")
     return value
+
+
+def check_access_input(name: str, arguments: object) -> str | None:
+    """Why `arguments` do not fit the input schema of the standard operation `name`
+    (describe_access, check_access), or None. Shared by the tools and the guard in front
+    of the MCP path, which answers a misfit with the error envelope; the message names
+    fields and limits, never a value."""
+    if not isinstance(arguments, dict):
+        return "arguments must be an object"
+    if name == "describe_access":
+        unknown = sorted(str(key) for key in arguments)
+        return f"describe_access takes no fields (got {', '.join(unknown)})" if unknown else None
+    unknown = sorted(str(key) for key in set(arguments) - {"resources", "right"})
+    if unknown:
+        return f"check_access does not take the fields {', '.join(unknown)}"
+    if arguments.get("right") not in ACCESS_RIGHTS:
+        return f"right must be one of {', '.join(ACCESS_RIGHTS)}"
+    resources = arguments.get("resources")
+    if not isinstance(resources, list) or not 1 <= len(resources) <= MAX_CHECK_RESOURCES:
+        return f"resources must be a list of 1 to {MAX_CHECK_RESOURCES} entries"
+    for index, resource in enumerate(resources):
+        if not isinstance(resource, dict) or set(resource) != {"type", "id"}:
+            return f"resources[{index}] must have exactly the fields type and id"
+        if resource["type"] not in ACCESS_RESOURCE_TYPES:
+            return f"resources[{index}].type must be one of {', '.join(ACCESS_RESOURCE_TYPES)}"
+        ident = resource["id"]
+        if not isinstance(ident, str) or not 1 <= len(ident) <= MAX_CHECK_ID_LEN:
+            return f"resources[{index}].id must be a string of 1 to {MAX_CHECK_ID_LEN} characters"
+    return None
+
+
+def _rfc3339(moment: datetime) -> str:
+    return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 ABSTAIN_NO_MATCH = "no_match"
@@ -510,6 +554,49 @@ class MapService:
                 if s.kind == KIND_AGENT
             ],
             "unmapped_servers": [s.system for s in self._unmapped(visible)],
+        }
+
+    # ---------------------------------------------------------------- access
+    def describe_access(self, viewer: Viewer) -> dict:
+        """The standard operation describe_access: the entries this account may read and
+        that it may report outcomes; ids only, no titles or descriptions (kit V-05).
+
+        Entries the account may only learn exist (`on_denied: acknowledge`) are not
+        readable and stay out; the scope of the entries is there even when it is empty."""
+        visible, _, _ = self._split(viewer)
+        as_of = self.store.as_of or datetime.now(UTC)
+        return {
+            "scopes": [
+                {
+                    "resource_type": "source",
+                    "ids_or_pattern": sorted(source.id for source in visible),
+                    "rights": ["read"],
+                },
+                {"resource_type": "outcome_report", "ids_or_pattern": "*", "rights": ["write"]},
+            ],
+            "as_of": _rfc3339(as_of),
+        }
+
+    def check_access(self, viewer: Viewer, resources: object, right: object) -> dict:
+        """The standard operation check_access: per asked entry, in the asked order,
+        whether this account has `right` on it. Unknown, hidden and acknowledged entries
+        are all `false`, indistinguishably; write and delete are never granted."""
+        problem = check_access_input("check_access", {"resources": resources, "right": right})
+        if problem is not None or not isinstance(resources, list):
+            raise InputError(problem or "resources must be a list")
+        readable: set[str] = set()
+        if right == "read":
+            visible, _, _ = self._split(viewer)
+            readable = {source.id for source in visible}
+        return {
+            "results": [
+                {
+                    "type": resource["type"],
+                    "id": resource["id"],
+                    "allowed": len(resource["id"]) <= MAX_ID_LEN and resource["id"] in readable,
+                }
+                for resource in resources
+            ]
         }
 
     def index_text(self, viewer: Viewer) -> str:

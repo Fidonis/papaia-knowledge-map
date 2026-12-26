@@ -27,12 +27,17 @@ search engine.
 | `describe_source(source_id)` | The full manifest of one entry, access paths and an agent's `uses` trimmed to the caller's roles. |
 | `list_topics()` | Compact role-trimmed index of all usable sources and agents, plus connected servers the map knows nothing about. |
 | `report_outcome(need, source_id, outcome, better_source_id?)` | Feedback after using a source: `answered`, `partial`, `empty` or `wrong_source`. Raw material for refinement suggestions. |
+| `describe_access()` | Standard operation of the platform contract: the ids of the entries this account may read (`resource_type: source`, right `read`) and that it may report outcomes (`outcome_report`, `*`, right `write`), with `as_of`, when the map was loaded. Ids only, no titles or content; entries that are only acknowledged (`on_denied: acknowledge`) are not readable. |
+| `check_access(resources, right)` | Standard operation: per entry (`{"type": "source", "id": ...}`, 1 to 100), in the given order, whether this account has `right` (`read`, `write`, `delete`). `read` follows the role trimming; `write` and `delete` are never granted, the map is maintained through the admin API. Unknown, hidden and acknowledged entries are all `false`. |
 
 Input limits are the same on every surface: `need`, `domain` and `task` at
 most 500 characters, ids at most 200, at most 20 needs per `plan_lookup`
 (every one of them is routed), `k` an integer. MCP tools answer a violation
 with a tool error, REST and the admin API (including a malformed probe
-draft) with 400; REST bodies over 16 KB get 413.
+draft) with 400; REST bodies over 16 KB get 413. `describe_access` takes no
+field and `check_access` exactly `resources` and `right`; input that does not
+fit either is refused with a JSON-RPC error whose `data` is the error envelope
+of class `invalid_input` (`PK-INPUT-001`) with the sent correlation id.
 
 | Resource / prompt | Purpose |
 |---|---|
@@ -147,8 +152,14 @@ Inside the platform the core renders the catalog `platform/services.json`
 reads it from `KM_CATALOG_FILE` with the platform kit's catalog reader:
 schema check with unknown fields rejected, per-entry `content_hash`, the last
 valid version kept when the file is broken, a changed file picked up within
-30 seconds. Every entry with `kind: mcp` becomes one entry of kind `mcp` with
-the id `mcp.<catalog id>`:
+30 seconds. The reader is the one of the vendored papaia-kit 0.5.0
+(`kit.lock`), so it reads every catalog field of that kit release, among them
+the start-page `widgets` of an entry, the operator-lowered
+`data_class_declared` and model names without the `papaia-` prefix. Widgets
+are display hints for the start page: the map neither serves nor routes to
+them, and an entry with widgets yields the same map entry as without. Every
+entry with `kind: mcp` becomes one entry of kind `mcp` with the id
+`mcp.<catalog id>`:
 
 - **A new catalog entry appears in the map without any change** to the map or
   the settings; a removed one leaves it.
@@ -294,11 +305,17 @@ while a single-file mount would keep the old list until a restart. A missing,
 empty or invalid file refuses every token. Refusals answer with `application/problem+json`
 (`PK-AUTH-001` with 401, `PK-ACCESS-001` with 403) and never tell the reason;
 the reason is in the server log. Each refusal writes one `papaia.audit/1` row
-(`result: denied`, with `sub`, `azp`, `aud` and the correlation id, never any
-part of the token) as a JSON line to the logger `papaia_knowledge_map.audit`.
+(`result: denied`, catalog id `knowledge-map`, with `sub`, `azp`, `aud` and the
+correlation id, never any part of the token) as a JSON line to the logger
+`papaia_knowledge_map.audit`.
 That logger has its own level and handler: the rows go to standard error as
 plain JSON lines regardless of `LOG_LEVEL` and are not passed to the root
 logger.
+
+Every recorded `report_outcome` writes one `papaia.audit/1` row of its own to the
+same logger: `event: operation`, `result: allowed`, `role: server`, catalog id
+`knowledge-map`, operation `report_outcome`, effect `write`, with `sub`,
+`azp`, `aud` and the correlation id of the request. Reading tools write no row.
 
 The admin API is not part of the chain; it stays behind `KM_ADMIN_TOKEN`.
 
