@@ -1,4 +1,4 @@
-"""Kit drift check: the vendored papaia-kit is the kit release v0.5.0.
+"""Kit drift check: the vendored papaia-kit is the kit release v0.6.0.
 
 kit.lock, the files under vendor/papaia-kit/, src/pyproject.toml and
 src/uv.lock name the same release build, and no file outside CHANGELOG.md
@@ -17,22 +17,22 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 
-# Release build record of the kit release v0.5.0 (kit.lock and SHA256SUMS of
+# Release build record of the kit release v0.6.0 (kit.lock and SHA256SUMS of
 # the GitHub release, built from the tagged commit below). The repository
 # vendors the wheel and the kit's LICENSE.
 FINAL_KIT = {
-    "version": "0.5.0",
-    "commit": "6ca6c8a91867895c4e6a6b13b1eb94abf8d2682a",
-    "source_date_epoch": 1797984482,
+    "version": "0.6.0",
+    "commit": "a4323c74623e9545e0b014f4bb838183bb75cb4e",
+    "source_date_epoch": 1798395509,
     "files": {
-        "papaia_kit-0.5.0-py3-none-any.whl": (
-            "8b812f9b704752923124ad444800136f05f9de0a88ea20ed743c5a3552ce09ef"
+        "papaia_kit-0.6.0-py3-none-any.whl": (
+            "183be0ffb13ba4c50b887849581d8ade1d00d1068fd4df0b9d6cce7688bf282b"
         ),
     },
 }
-WHEEL = "papaia_kit-0.5.0-py3-none-any.whl"
+WHEEL = "papaia_kit-0.6.0-py3-none-any.whl"
 
-# Kit builds superseded by the release v0.5.0: the release vendored before it,
+# Kit builds superseded by the release v0.6.0: the release vendored before it,
 # the two local cuts and the two earlier builds of that release. The guard
 # must not name them itself, so the versions are composed and the commits are
 # kept as SHA-256 of their 7-character prefixes.
@@ -63,7 +63,7 @@ def _names_superseded_commit(line: str) -> bool:
 
 
 def test_kit_lock_pins_the_kit_release_0_5_0() -> None:
-    """kit.lock equals the release build record of the kit release v0.5.0."""
+    """kit.lock equals the release build record of the kit release v0.6.0."""
     lock = _toml(ROOT / "kit.lock")
     assert lock["version"] == FINAL_KIT["version"]
     assert lock["commit"] == FINAL_KIT["commit"]
@@ -74,7 +74,7 @@ def test_kit_lock_pins_the_kit_release_0_5_0() -> None:
 
 
 def test_vendored_files_match_the_final_record() -> None:
-    """Every file under vendor/papaia-kit/ belongs to the kit release v0.5.0."""
+    """Every file under vendor/papaia-kit/ belongs to the kit release v0.6.0."""
     vendor = ROOT / "vendor" / "papaia-kit"
     assert sorted(p.name for p in vendor.iterdir()) == [FINAL_KIT["version"]]
     folder = vendor / FINAL_KIT["version"]

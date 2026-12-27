@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+
+### Changed
+
+- The knowledge map builds and checks with papaia-kit 0.6.0.
+
 ## [0.4.0] - 2026-12-26
 
 The map can say which tool servers may be offered to a person for a
