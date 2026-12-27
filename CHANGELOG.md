@@ -53,7 +53,7 @@ Migration list what behaves differently after the update.
     use and a lowered limit in the broken file is not applied). The operator
     gets one warning line for `invalid` and `stale`.
   - A server whose describing entries only concern tools withheld for the
-    class is `unverified`, and its text says why. An entry declares the
+    class is `unverified`, and its text says why. A source declares the
     server of the same id also without an access path.
   - Answers: an unknown `data_class` is 422 over REST and a tool error over
     MCP; any other bad input (more than 3 questions, a question that is not a
@@ -129,8 +129,8 @@ None is required. What differs after the update without any setting changed:
    map that could not be loaded.
 4. **Audit.** Rows carry the catalog id `knowledge-map`; adjust a filter that
    matches `knowledge-map.sources`.
-5. **Callers.** The map offers two more tools (`describe_access`,
-   `check_access`) and `list_candidates`; a caller that lists tools sees nine.
+5. **Callers.** The map offers three more tools (`describe_access`,
+   `check_access`, `list_candidates`); a caller that lists tools sees nine.
 
 ## [0.3.1] - 2026-12-16
 
