@@ -7,12 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-
-### Changed
-
-- The knowledge map builds and checks with papaia-kit 0.6.0.
-
-## [0.4.0] - 2026-12-26
+## [0.4.0] - 2026-12-29
 
 The map can say which tool servers may be offered to a person for a
 conversation, ranks by a word matcher on request without any embedding call,
@@ -91,8 +86,8 @@ Migration list what behaves differently after the update.
   stems), so a note declared as "Rechnung" fires on "Rechnungen". Requests
   ranked by an embedding keep the exact-token comparison of 0.3.1, and scores,
   grades and ambiguity are unchanged there.
-- The vendored `papaia-kit` is the kit release v0.5.0 (commit `6ca6c8a`, wheel
-  SHA-256 `8b812f9b...ce09ef`). A platform catalog whose entries carry start-page
+- The vendored `papaia-kit` is the kit release v0.6.0 (commit `a4323c7`, wheel
+  SHA-256 `183be0ff...bf282b`; #33). A platform catalog whose entries carry start-page
   `widgets`, an operator-lowered `data_class_declared` or a gateway model name
   without the `papaia-` prefix is read. Before, the reader refused such a
   catalog as a whole, and the map kept the last valid inventory, or none on the
