@@ -38,11 +38,15 @@ Please include:
 
 ## What to expect
 
-- We acknowledge new reports within **7 days**.
-- We aim to provide an assessment (accepted / declined / needs more
-  information) within **14 days** of acknowledgement.
-- Accepted vulnerabilities are fixed in a patch release as soon as
-  practical; we coordinate the disclosure timeline with the reporter.
+- **Acknowledgement** within 3 working days of your report.
+- **Initial triage** (severity assessment, confirmation, scope) within
+  10 working days.
+- **Coordinated disclosure**: once a fix is ready, we publish a GitHub
+  Security Advisory and a patched release. Embargo periods are agreed
+  with the reporter on a case-by-case basis; 90 days is the default
+  upper bound.
+- **Credit**: with your permission, your name (or handle) is listed in
+  the advisory and the release notes.
 
 ## Scope notes
 
@@ -51,3 +55,11 @@ but map entries originate from third-party add-on manifests: anything that
 lets instruction-shaped or access-widening content pass the platform's
 intake validation and reach a model is in scope, as is anything that lets a
 caller see or infer a source outside their realm roles.
+
+## Out of scope
+
+- Vulnerabilities in third-party software listed under
+  [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md) — please report
+  those to the respective upstream project.
+- Issues that require attacker-controlled OIDC issuer configuration.
+- Denial of service via resource exhaustion of the underlying Docker host.
