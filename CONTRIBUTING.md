@@ -87,3 +87,31 @@ by hand.
   ranking, hidden stays indistinguishable from unknown, and model-facing
   text is never trusted.
 - Engineering language is English; docstrings explain the why, not the what.
+
+## License of your contributions (Inbound = Outbound)
+
+This project is published under the [MIT license](LICENSE). By submitting a pull request, comment with a code suggestion, or any other contribution to this repository, **you agree that your contribution is licensed under the same MIT license** that the project itself uses ("Inbound = Outbound"). No separate Contributor License Agreement (CLA) is required.
+
+You also confirm that:
+
+- You have the right to license the contribution under MIT.
+- Your contribution does not knowingly infringe a third party's copyright, patent or trademark.
+
+### Copyleft licenses are not accepted
+
+To keep the project freely redistributable under MIT, **contributions containing or directly depending on code under a copyleft license are not accepted** without prior written approval from the Fidonis management. This includes (non-exhaustive list):
+
+- GNU General Public License (GPL), any version
+- GNU Lesser General Public License (LGPL), any version
+- GNU Affero General Public License (AGPL), any version
+- Open Software License (OSL)
+- Server Side Public License (SSPL)
+- European Union Public Licence (EUPL)
+
+## Trademarks
+
+"Fidonis" and "papaia-knowledge-map" are trademarks of Fidonis GmbH. See [TRADEMARK.md](TRADEMARK.md) for the rules on how you may and may not use them.
+
+---
+
+Thanks again for contributing!
