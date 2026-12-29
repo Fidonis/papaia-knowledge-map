@@ -1,5 +1,8 @@
 # papaia-knowledge-map
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+Maintained by **Fidonis** · See [TRADEMARK.md](TRADEMARK.md) for the trademark notice.
+
 A knowledge-source directory for company assistants, exposed as an
 OIDC-secured MCP server.
 
@@ -601,3 +604,27 @@ kit in the image:
 docker build -t papaia-knowledge-map:dev .
 docker/check-image-packages.sh papaia-knowledge-map:dev
 ```
+
+## About Fidonis
+
+`papaia-knowledge-map` is built and maintained by **Fidonis** as part of the
+papAIa stack. We help companies run their own AI infrastructure end to end —
+open source, open standards, no vendor lock-in.
+
+If you are building a similar self-hosted stack and want to talk shop, drop
+by at [fidonis.de](https://fidonis.de).
+
+## License
+
+`papaia-knowledge-map` is released under the [MIT license](LICENSE) —
+*Copyright (c) 2026 Fidonis GmbH and contributors.*
+
+- See [`TRADEMARK.md`](TRADEMARK.md) for the trademark notice covering the
+  name "Fidonis" and the project name `papaia-knowledge-map`.
+- See [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md) for the licenses
+  of the third-party Python dependencies bundled with this project.
+- The platform kit `papaia-kit` is vendored (wheel and its `LICENSE`, pinned
+  by SHA-256 in `kit.lock`). It is MIT-licensed.
+- See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the *Inbound = Outbound (MIT)*
+  rule and the list of license categories that contributions may not
+  introduce without prior approval.

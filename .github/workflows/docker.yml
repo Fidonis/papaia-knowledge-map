@@ -12,7 +12,7 @@ permissions:
 jobs:
   build-and-push:
     name: Build and push Docker image
-    runs-on: [self-hosted, org-ci]
+    runs-on: ubuntu-latest
 
     steps:
       - name: Checkout
@@ -72,7 +72,7 @@ jobs:
     # off the pushed image. Prereleases are not published.
     needs: build-and-push
     if: ${{ !github.event.release.prerelease }}
-    runs-on: [self-hosted, org-ci]
+    runs-on: ubuntu-latest
     permissions:
       contents: read
 
@@ -94,8 +94,7 @@ jobs:
 
       - name: Install mcp-publisher
         # Registry is in preview; latest tracks its CLI/schema. Pin once stable.
-        # The self-hosted runner has no sudo, so the binary goes into the
-        # job's temp directory instead of /usr/local/bin.
+        # The binary goes into the job's temp directory.
         run: |
           mkdir -p "${RUNNER_TEMP}/bin"
           curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_$(uname -s | tr '[:upper:]' '[:lower:]')_$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/').tar.gz" \
