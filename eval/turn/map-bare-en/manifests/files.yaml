@@ -1,0 +1,22 @@
+id: files
+kind: mcp
+system: File storage
+coverage: Folders and files in the company file storage, shares and versions
+undeclared: true
+access:
+- via: mcp
+  target: files
+  key_tools:
+  - list_folder
+  - search_files
+  - read_file
+  - upload_file
+  - move_file
+  - share_file
+  - list_versions
+  - create_folder
+  data_class: internal
+data_class: internal
+content_hash: sha256:e8989d001a6de8467d207ca1249d574321626bbacd52acddd7839becbcb65cc6
+generated_at: '2026-12-01T02:00:00Z'
+valid_until: '2030-01-01T00:00:00Z'

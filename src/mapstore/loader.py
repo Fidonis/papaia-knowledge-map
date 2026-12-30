@@ -13,6 +13,7 @@ an error, never a silent overwrite.
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -186,6 +187,26 @@ def parse_source(data: dict[str, Any]) -> Source:
     )
 
 
+@dataclass(frozen=True)
+class Snapshot:
+    """The map as served at one moment: its entries, where the tool class limits
+    come from, and when it was loaded or merged. Everything one answer is built
+    from is read here once, so the parts cannot disagree after a reload."""
+
+    sources: dict[str, Source]
+    limits: str
+    as_of: datetime | None
+
+    def get(self, source_id: str) -> Source | None:
+        return self.sources.get(source_id)
+
+
+LIMITS_CATALOG = "catalog"  # a valid catalog is read and current
+LIMITS_NONE = "none"  # no catalog configured, or none on disk (stand-alone)
+LIMITS_INVALID = "invalid"  # configured, but no valid version was ever read
+LIMITS_STALE = "stale"  # a valid version is in use, the file is broken or gone since
+
+
 class MapStore:
     """In-memory view of the rendered map, reloaded when files change.
 
@@ -206,27 +227,78 @@ class MapStore:
         self._catalog = catalog
         self._self_audience = self_audience
         self._merged: dict[str, Source] = {}
+        self._warned_state: str | None = None
         self._merged_key: tuple[object, ...] | None = None
+        self._as_of: datetime | None = None
 
     @property
     def directory(self) -> Path:
         return self._dir
 
     @property
+    def as_of(self) -> datetime | None:
+        """When the map as served now was loaded or last merged with the catalog (UTC);
+        None before the first load."""
+        self.sources  # noqa: B018 - reloads and merges as a request would
+        return self._as_of
+
+    @property
     def sources(self) -> dict[str, Source]:
+        return self.snapshot().sources
+
+    def snapshot(self) -> Snapshot:
+        """The served map with the state of its class limits, read once."""
         self._maybe_reload()
         if self._catalog is None:
-            return self._sources
+            return Snapshot(self._sources, LIMITS_NONE, self._as_of)
         current = self._catalog.get()
         status = self._catalog.status
+        if (status.digest or None) != (None if current is None else current.digest):
+            # The catalog was reloaded between the two reads: take both again.
+            current = self._catalog.get()
+            status = self._catalog.status
+        if current is None:
+            state = LIMITS_NONE if status.absent else LIMITS_INVALID
+        else:
+            state = LIMITS_CATALOG if status.error is None else LIMITS_STALE
+        self._note_state(state)
         if current is None and status.absent:
             # Stand-alone operation: no platform, no catalog file.
-            return self._sources
+            return Snapshot(self._sources, state, self._as_of)
         key = (self._signature, None if current is None else current.digest)
         if key != self._merged_key:
             self._merged = merge_inventory(self._sources, current, self._self_audience)
             self._merged_key = key
-        return self._merged
+            self._as_of = datetime.now(UTC)
+        return Snapshot(self._merged, state, self._as_of)
+
+    def limits_state(self) -> str:
+        """Where the tool class limits come from: "catalog", "none", "invalid" or
+        "stale" (see the LIMITS_* constants). Says nothing about the file, only
+        whether limits can be served and how far to trust them."""
+        return self.snapshot().limits
+
+    def _note_state(self, state: str) -> None:
+        """One log line when the catalog turns unusable; again only after it was
+        usable, absent or in another unusable state in between."""
+        if state not in (LIMITS_INVALID, LIMITS_STALE):
+            self._warned_state = None
+            return
+        if self._warned_state == state:
+            return
+        self._warned_state = state
+        if state == LIMITS_INVALID:
+            logger.warning(
+                "platform catalog is configured but not usable: no connected servers and no "
+                "tool class limits are served until a valid catalog is read (see the admin map "
+                "view for the rule it breaks)"
+            )
+        else:
+            logger.warning(
+                "platform catalog changed to an unusable version: the last valid catalog stays "
+                "in use, so connected servers and tool class limits may be out of date until a "
+                "valid catalog is read (see the admin map view for the rule it breaks)"
+            )
 
     def catalog_status(self) -> dict[str, object] | None:
         """State of the catalog reader for the management view; None without
@@ -282,6 +354,7 @@ class MapStore:
             raise MapError(f"knowledge map failed to load: {exc}") from exc
         self._sources = loaded
         self._signature = signature
+        self._as_of = datetime.now(UTC)
         logger.info("knowledge map loaded: %d sources", len(loaded))
 
     @staticmethod

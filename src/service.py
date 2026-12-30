@@ -11,9 +11,12 @@ access rules hold identically everywhere:
   declaring `on_denied: acknowledge` may surface as an "exists, requires role
   X" stub instead.
 * Stale entries stay in the map but say so.
-* The map never narrows what a caller may do — it orders. An abstention is
-  only final when its code is `no_match`: `no_match_unmapped` names connected
-  servers the map knows nothing about, which the caller should still try.
+* The map orders sources, and `candidates` says which servers may be offered
+  for a person and a conversation's class; each server still checks the
+  person's token itself. An abstention is only final when its code is
+  `no_match`: `no_match_unmapped` names connected servers the map knows
+  nothing about, which the caller may use if it offers them (see
+  `candidates`).
 
 The map answers with references, never with content.
 """
@@ -22,8 +25,10 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, replace
+from datetime import UTC, datetime
 
 from auth.models import Caller
+from candidates import MAX_QUESTIONS, Candidates, UnknownClassError, parse_class
 from config import Settings
 from mapstore.loader import MapError, MapStore, parse_source
 from mapstore.models import (
@@ -60,9 +65,24 @@ MAX_NEEDS = 20
 # A draft probe tests a handful of example questions, not a gold set.
 MAX_PROBE_QUESTIONS = 10
 
+# The standard operations of kit exposes.v1 ("Rights check"): what a person may do here,
+# and whether they may do it on given entries. Rights come from the role trimming of
+# rbac.py alone; the map is maintained through the admin API only, so a person never
+# writes or deletes an entry, and anyone signed in may report outcomes.
+ACCESS_RIGHTS = ("read", "write", "delete")
+ACCESS_RESOURCE_TYPES = ("source",)
+MAX_CHECK_RESOURCES = 100
+# The id limit of the operation's schema; MAX_ID_LEN of the service is the tighter one.
+MAX_CHECK_ID_LEN = 255
+
 
 class InputError(ValueError):
     """A caller-supplied argument is missing, of the wrong type or too long."""
+
+
+class UnprocessableInput(InputError):
+    """The argument is well-formed but names something that does not exist (an
+    unknown data class); REST answers 422 instead of 400."""
 
 
 def check_text(
@@ -87,6 +107,39 @@ def check_k(value: object) -> int | None:
     return value
 
 
+def check_access_input(name: str, arguments: object) -> str | None:
+    """Why `arguments` do not fit the input schema of the standard operation `name`
+    (describe_access, check_access), or None. Shared by the tools and the guard in front
+    of the MCP path, which answers a misfit with the error envelope; the message names
+    fields and limits, never a value."""
+    if not isinstance(arguments, dict):
+        return "arguments must be an object"
+    if name == "describe_access":
+        unknown = sorted(str(key) for key in arguments)
+        return f"describe_access takes no fields (got {', '.join(unknown)})" if unknown else None
+    unknown = sorted(str(key) for key in set(arguments) - {"resources", "right"})
+    if unknown:
+        return f"check_access does not take the fields {', '.join(unknown)}"
+    if arguments.get("right") not in ACCESS_RIGHTS:
+        return f"right must be one of {', '.join(ACCESS_RIGHTS)}"
+    resources = arguments.get("resources")
+    if not isinstance(resources, list) or not 1 <= len(resources) <= MAX_CHECK_RESOURCES:
+        return f"resources must be a list of 1 to {MAX_CHECK_RESOURCES} entries"
+    for index, resource in enumerate(resources):
+        if not isinstance(resource, dict) or set(resource) != {"type", "id"}:
+            return f"resources[{index}] must have exactly the fields type and id"
+        if resource["type"] not in ACCESS_RESOURCE_TYPES:
+            return f"resources[{index}].type must be one of {', '.join(ACCESS_RESOURCE_TYPES)}"
+        ident = resource["id"]
+        if not isinstance(ident, str) or not 1 <= len(ident) <= MAX_CHECK_ID_LEN:
+            return f"resources[{index}].id must be a string of 1 to {MAX_CHECK_ID_LEN} characters"
+    return None
+
+
+def _rfc3339(moment: datetime) -> str:
+    return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 ABSTAIN_NO_MATCH = "no_match"
 ABSTAIN_UNMAPPED = "no_match_unmapped"
 ABSTAIN_NO_VISIBLE = "no_visible_sources"
@@ -98,8 +151,8 @@ _REASONS = {
     ),
     ABSTAIN_UNMAPPED: (
         "no mapped source covers this need, but connected servers exist that "
-        "do not describe their knowledge — try those before concluding the "
-        "information is unavailable"
+        "do not describe their knowledge — use one only if the caller offers it "
+        "for this conversation, and say that it is undescribed"
     ),
     ABSTAIN_NO_VISIBLE: "no knowledge sources are available to this account",
 }
@@ -118,16 +171,28 @@ NAVIGATOR_PROMPT = """You answer questions from the company's own systems. Work 
    listed source and merge; empty — escalate once to the remaining listed
    sources. At most three attempts per need, never repeat a failed source.
 5. Abstention: with `no_match` say plainly that the information is not
-   available in the connected systems — never guess. With
-   `no_match_unmapped` first try the listed unmapped servers. If the map
-   reports two sources as ambiguous, ask the user or query both.
+   available in the connected systems — never guess. With `no_match_unmapped`
+   connected servers exist that describe nothing: use one only if the caller
+   offers it for this conversation, say that it is undescribed, and never
+   before a described source. If the map reports two sources as ambiguous,
+   ask the user or query both.
 6. After answering, call report_outcome once per used source (answered,
    partial, empty or wrong_source). It improves the map for everyone.
 7. Every answer names its source (system and page/record). A result marked
    stale is quoted with that reservation.
-8. A result's `handling` label (classification, personal data) is
-   informational: mention it where it matters to the user. It does not grant
-   or restrict access — the source system decides that.
+8. A result's `handling` label (classification, personal data) tells how
+   sensitive the content is: mention it where it matters to the user.
+9. The map says which servers may be offered for this person and this
+   conversation's data class. Where the caller offers servers from
+   `list_candidates`, use only those and only the tools listed, never a server
+   under `excluded` (`class_too_high`: the conversation holds data no tool of
+   the server may receive; `no_access`: the account lacks the role). An entry
+   with `class_checked: false` has tools whose class limit is unknown.
+   Choose among the offered servers by their `text`, and read its "Not
+   covered" lines before you pick: they name the server to use instead.
+   A server marked `unverified` is described by nothing but its name and
+   tools: use it last, and say so. Each server still checks the person's
+   token itself.
 """
 
 
@@ -158,6 +223,7 @@ class MapService:
         self.store = store
         self.engine = engine
         self.telemetry = telemetry
+        self._candidates = Candidates()
 
     # ------------------------------------------------------------ visibility
     def _split(self, viewer: Viewer) -> tuple[list[Source], list[Source], set[str]]:
@@ -237,7 +303,8 @@ class MapService:
         ephemeral: frozenset[str] = frozenset(),
     ) -> dict:
         """`ephemeral`: ids of entries that are not part of the rendered map
-        (a counter-check's patched entry); their centroids are not cached.
+        (a counter-check's patched entry); they are scored without being
+        cached.
         Internal only — no surface passes it."""
         check_text("need", need)
         check_text("domain", domain, required=False)
@@ -272,6 +339,9 @@ class MapService:
         payload: dict = {
             "results": [self._entry(entry, viewer, disclosable) for entry in result.ranked],
             "abstention": result.abstention,
+            # How this request was ranked: "embedding", or "lexical" when the
+            # word matcher alone did (no endpoint configured, or it failed).
+            "mode": result.mode,
         }
         if code:
             payload["abstention_code"] = code
@@ -288,8 +358,8 @@ class MapService:
         if result.degraded:
             payload["degraded"] = True
             payload["degradation_note"] = (
-                "embedding backend unavailable; this request was ranked by a "
-                "lexical fallback — treat relevance scores as coarse"
+                "embedding backend unavailable; this request was ranked by the "
+                "word matcher alone — treat relevance scores as coarse"
             )
         if result.ambiguous:
             payload["ambiguous"] = result.ambiguous
@@ -368,17 +438,22 @@ class MapService:
             # caller's error, not the server's.
             raise InputError(f"entry is malformed: {exc}") from exc
         if draft.kind not in (KIND_SOURCE, KIND_REFERENCE):
-            return {"routable": False, "results": []}
+            return {"routable": False, "mode": self.engine.mode, "results": []}
         hidden = {draft.id, *replaces}
         visible, _ack, _disc = self._split(Viewer(roles=None))
         others = [s for s in self._routable(visible) if s.id not in hidden]
         results = []
         degraded = False
+        mode = self.engine.mode
         for question in questions:
             examples = tuple(q for q in draft.example_queries if q.strip() != question.strip())
             candidate = replace(draft, example_queries=examples)
             result = await self.engine.rank(
-                question, [*others, candidate], k=3, ephemeral=frozenset({draft.id})
+                question,
+                [*others, candidate],
+                k=3,
+                ephemeral=frozenset({draft.id}),
+                exclude=frozenset(hidden),
             )
             ranked = [
                 {
@@ -390,6 +465,8 @@ class MapService:
                 for r in result.ranked
             ]
             degraded = degraded or result.degraded
+            if result.mode == "lexical":
+                mode = "lexical"
             place = next((i for i, r in enumerate(result.ranked) if r.source.id == draft.id), None)
             margin = None
             if len(result.ranked) > 1:
@@ -404,7 +481,7 @@ class MapService:
                     "ranked": ranked,
                 }
             )
-        return {"routable": True, "degraded": degraded, "results": results}
+        return {"routable": True, "degraded": degraded, "mode": mode, "results": results}
 
     async def plan(self, viewer: Viewer, needs: list[str], *, channel: str = "mcp") -> dict:
         """Route several sub-needs of one question at once and say which
@@ -485,6 +562,37 @@ class MapService:
         data["stale"] = source.stale()
         return data
 
+    def candidates(
+        self, viewer: Viewer, questions: object = None, data_class: object = None
+    ) -> dict:
+        """The tool servers that may be offered to this person for a conversation
+        of the given data class, the texts a caller's model chooses among them
+        by, and the servers left out with their reason (see `candidates.py`).
+
+        `questions` (up to MAX_QUESTIONS, newest last) never filter: they only
+        order the candidates, by the word matcher, so that a caller that must
+        cut the list can cut sensibly. No embedding call is made, and nothing
+        is recorded in the telemetry — not the questions either."""
+        if questions is None:
+            asked: list[str] = []
+        elif not isinstance(questions, list):
+            raise InputError("questions must be a list of strings")
+        elif len(questions) > MAX_QUESTIONS:
+            raise InputError(f"questions must hold at most {MAX_QUESTIONS} entries")
+        else:
+            asked = [str(check_text("questions[]", q)) for q in questions]
+        try:
+            conversation_class = parse_class(data_class)
+        except UnknownClassError as exc:
+            raise UnprocessableInput(str(exc)) from exc
+        return self._candidates.build(
+            self.store,
+            viewer.caller,
+            questions=asked,
+            data_class=conversation_class,
+            format_as_of=lambda moment: _rfc3339(moment or datetime.now(UTC)),
+        )
+
     def topics(self, viewer: Viewer) -> dict:
         visible, _, disclosable = self._split(viewer)
         return {
@@ -510,6 +618,49 @@ class MapService:
                 if s.kind == KIND_AGENT
             ],
             "unmapped_servers": [s.system for s in self._unmapped(visible)],
+        }
+
+    # ---------------------------------------------------------------- access
+    def describe_access(self, viewer: Viewer) -> dict:
+        """The standard operation describe_access: the entries this account may read and
+        that it may report outcomes; ids only, no titles or descriptions (kit V-05).
+
+        Entries the account may only learn exist (`on_denied: acknowledge`) are not
+        readable and stay out; the scope of the entries is there even when it is empty."""
+        visible, _, _ = self._split(viewer)
+        as_of = self.store.as_of or datetime.now(UTC)
+        return {
+            "scopes": [
+                {
+                    "resource_type": "source",
+                    "ids_or_pattern": sorted(source.id for source in visible),
+                    "rights": ["read"],
+                },
+                {"resource_type": "outcome_report", "ids_or_pattern": "*", "rights": ["write"]},
+            ],
+            "as_of": _rfc3339(as_of),
+        }
+
+    def check_access(self, viewer: Viewer, resources: object, right: object) -> dict:
+        """The standard operation check_access: per asked entry, in the asked order,
+        whether this account has `right` on it. Unknown, hidden and acknowledged entries
+        are all `false`, indistinguishably; write and delete are never granted."""
+        problem = check_access_input("check_access", {"resources": resources, "right": right})
+        if problem is not None or not isinstance(resources, list):
+            raise InputError(problem or "resources must be a list")
+        readable: set[str] = set()
+        if right == "read":
+            visible, _, _ = self._split(viewer)
+            readable = {source.id for source in visible}
+        return {
+            "results": [
+                {
+                    "type": resource["type"],
+                    "id": resource["id"],
+                    "allowed": len(resource["id"]) <= MAX_ID_LEN and resource["id"] in readable,
+                }
+                for resource in resources
+            ]
         }
 
     def index_text(self, viewer: Viewer) -> str:

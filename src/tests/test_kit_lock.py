@@ -1,4 +1,4 @@
-"""Kit drift check: the vendored papaia-kit is the kit release v0.1.0.
+"""Kit drift check: the vendored papaia-kit is the kit release v0.6.0.
 
 kit.lock, the files under vendor/papaia-kit/, src/pyproject.toml and
 src/uv.lock name the same release build, and no file outside CHANGELOG.md
@@ -17,30 +17,31 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 
-# Release build record of the kit release v0.1.0 (kit.lock and SHA256SUMS of
+# Release build record of the kit release v0.6.0 (kit.lock and SHA256SUMS of
 # the GitHub release, built from the tagged commit below). The repository
 # vendors the wheel and the kit's LICENSE.
 FINAL_KIT = {
-    "version": "0.1.0",
-    "commit": "b0d9d819b7eef89ad3efd3c9916d604c776663dc",
-    "source_date_epoch": 1795884962,
+    "version": "0.6.0",
+    "commit": "a4323c74623e9545e0b014f4bb838183bb75cb4e",
+    "source_date_epoch": 1798395509,
     "files": {
-        "papaia_kit-0.1.0-py3-none-any.whl": (
-            "e95ed57af96e1514b4cc3e5f773aa5b0ffb00478c741c2237833a1b55689a7e2"
+        "papaia_kit-0.6.0-py3-none-any.whl": (
+            "183be0ffb13ba4c50b887849581d8ade1d00d1068fd4df0b9d6cce7688bf282b"
         ),
     },
 }
-WHEEL = "papaia_kit-0.1.0-py3-none-any.whl"
+WHEEL = "papaia_kit-0.6.0-py3-none-any.whl"
 
-# Kit builds superseded by the release v0.1.0: the two local cuts and the two
-# earlier 0.1.0 builds. The guard must not name them itself, so the versions
-# are composed and the commits are kept as SHA-256 of their 7-character
-# prefixes.
-SUPERSEDED_VERSIONS = tuple(f"0.1.{patch}" for patch in (1, 2))
+# Kit builds superseded by the release v0.6.0: the release vendored before it,
+# the two local cuts and the two earlier builds of that release. The guard
+# must not name them itself, so the versions are composed and the commits are
+# kept as SHA-256 of their 7-character prefixes.
+SUPERSEDED_VERSIONS = tuple(f"0.1.{patch}" for patch in (0, 1, 2))
 SUPERSEDED_COMMIT_PREFIXES = {
     "a354052eb8900a0f8a6788abd69e46df04e1199c8338466625de567d46daa15e",  # internal cut
     "12b25f133ecfb899fd923c3fb46db17a6a6f408704581d6ac35c879b0f190589",  # earlier 0.1.0 build
     "2703f095a87c30eb676b0817d5d5cad088de08963b6c6e9ae6732c8301e42ed0",  # later 0.1.0 build
+    "9c213f58a88f181029378c04c6cb68e0c15e6f3330b13d5a54be66dc5bb3bed9",  # release 0.1.0
 }
 SUPERSEDED_KIT_VERSION = re.compile(
     r"(?:papaia[-_]kit|platform-kit)\W{0,4}(?:==|/|-|\s|\||=\")*\s*v?(?:"
@@ -61,8 +62,8 @@ def _names_superseded_commit(line: str) -> bool:
     )
 
 
-def test_kit_lock_pins_the_kit_release_0_1_0() -> None:
-    """kit.lock equals the release build record of the kit release v0.1.0."""
+def test_kit_lock_pins_the_kit_release_0_5_0() -> None:
+    """kit.lock equals the release build record of the kit release v0.6.0."""
     lock = _toml(ROOT / "kit.lock")
     assert lock["version"] == FINAL_KIT["version"]
     assert lock["commit"] == FINAL_KIT["commit"]
@@ -73,7 +74,7 @@ def test_kit_lock_pins_the_kit_release_0_1_0() -> None:
 
 
 def test_vendored_files_match_the_final_record() -> None:
-    """Every file under vendor/papaia-kit/ belongs to the kit release v0.1.0."""
+    """Every file under vendor/papaia-kit/ belongs to the kit release v0.6.0."""
     vendor = ROOT / "vendor" / "papaia-kit"
     assert sorted(p.name for p in vendor.iterdir()) == [FINAL_KIT["version"]]
     folder = vendor / FINAL_KIT["version"]
@@ -163,6 +164,6 @@ def test_superseded_kit_pattern_finds_the_old_spellings(version: str) -> None:
 
 
 def test_superseded_commit_check_keeps_the_final_commit() -> None:
-    assert len(SUPERSEDED_COMMIT_PREFIXES) == 3
+    assert len(SUPERSEDED_COMMIT_PREFIXES) == 4
     assert not _names_superseded_commit(f'commit = "{FINAL_KIT["commit"]}"')
     assert not _names_superseded_commit(FINAL_KIT["files"][WHEEL])

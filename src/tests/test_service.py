@@ -10,7 +10,6 @@ import pytest
 from config import Settings
 from mapstore.loader import MapError, parse_source
 from mapstore.models import VIA_MCP, VIA_NONE, VIA_RAG
-from routing.embedder import LexicalEmbedder
 from routing.engine import RoutingEngine
 from service import ABSTAIN_NO_MATCH, ABSTAIN_NO_VISIBLE, ABSTAIN_UNMAPPED, MapService, Viewer
 from telemetry import Telemetry
@@ -98,7 +97,7 @@ def service_for(store, tmp_path=None, **kw) -> MapService:
     settings = _settings(**kw)
     engine = RoutingEngine(
         store,
-        LexicalEmbedder(),
+        None,
         abstention_threshold=0.2,
         ambiguity_margin=0.05,
         lexical_abstention_threshold=0.2,
@@ -270,3 +269,24 @@ def test_admin_view_sees_everything(make_map):
     topics = svc.topics(Viewer(roles=None))
     assert {s["source_id"] for s in topics["sources"]} == {"wiki.main", "erp.main"}
     assert [a["agent_id"] for a in topics["agents"]] == ["agent.offers"]
+
+
+async def test_route_says_how_it_was_ranked(make_map):
+    svc = service_for(make_map([WIKI]))
+    result = await svc.route(as_roles("staff"), "escalation procedure for incidents")
+    assert result["mode"] == "lexical"
+    assert "degraded" not in result
+
+
+async def test_probe_scores_an_unchanged_entry_like_the_live_map(make_map):
+    other = source_dict("erp.main", system="ERP", coverage="Products, prices, invoices")
+    svc = service_for(make_map([WIKI, other]))
+    need = "escalation procedure for service incidents"
+    live = await svc.route(as_roles("staff"), need, record=False)
+    probed = await svc.probe(WIKI, [need])
+    assert probed["mode"] == "lexical"
+    live_score = next(r["confidence"] for r in live["results"] if r["source_id"] == WIKI["id"])
+    preview = next(
+        r["confidence"] for r in probed["results"][0]["ranked"] if r["source_id"] == WIKI["id"]
+    )
+    assert preview == live_score

@@ -1,6 +1,6 @@
 [project]
 name = "papaia-knowledge-map"
-version = "0.3.0"
+version = "0.4.0"
 description = "Knowledge-source directory for company assistants: an OIDC-secured MCP server that routes information needs to the right system."
 readme = "../README.md"
 requires-python = ">=3.12"
@@ -8,7 +8,7 @@ license = { file = "../LICENSE" }
 dependencies = [
     "fastmcp>=3.2,<5",
     "httpx>=0.27",
-    "papaia-kit==0.1.0",
+    "papaia-kit==0.6.0",
     "pyyaml>=6.0",
     "uvicorn>=0.30",
 ]
@@ -23,7 +23,7 @@ dev = [
 [tool.uv.sources]
 # The kit is vendored with its SHA-256 in kit.lock; it is never resolved from
 # a package index.
-papaia-kit = { path = "../vendor/papaia-kit/0.1.0/papaia_kit-0.1.0-py3-none-any.whl" }
+papaia-kit = { path = "../vendor/papaia-kit/0.6.0/papaia_kit-0.6.0-py3-none-any.whl" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

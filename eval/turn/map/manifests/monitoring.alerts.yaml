@@ -1,0 +1,73 @@
+id: monitoring.alerts
+kind: source
+system: IT-Überwachung
+coverage: 'Live-Zustand der Server und Dienste: Alarme, Störungen (Incidents), Verfügbarkeit, Auslastung (CPU, Speicher, Platten) und Ergebnisse der Backup-Läufe. Nur für die IT.'
+topics:
+- id: ops.alerts
+  label: Alarme und Störungen
+  synonyms:
+  - Alarm
+  - Alert
+  - Warnung
+  - Incident
+  - Störung aktuell
+- id: ops.status
+  label: Zustand und Verfügbarkeit
+  synonyms:
+  - läuft der Server
+  - Uptime
+  - Ausfall
+  - erreichbar
+  - Dienst down
+- id: ops.backups
+  label: Backups
+  synonyms:
+  - Sicherung
+  - letztes Backup
+  - Backup fehlgeschlagen
+- id: ops.metrics
+  label: Auslastung
+  synonyms:
+  - CPU
+  - Speicherplatz
+  - Festplatte voll
+  - Last
+not_covered:
+- what: wer eine Störung bearbeitet, Status von Meldungen der Kollegen
+  instead: tickets.main
+- what: Anleitungen zur Behebung, Notfallhandbuch
+  instead: wiki.it-pages
+example_queries:
+- Gibt es gerade offene Alarme?
+- Läuft der Dateiserver?
+- Wann lief das letzte Backup des ERP-Servers?
+- Wie voll ist die Platte auf dem Datenbankserver?
+- Welche Störungen gab es diese Woche?
+counter_examples:
+- Wer bearbeitet das Ticket zum Netzwerkausfall?
+- Wie setze ich ein Passwort zurück?
+required_roles:
+- it
+on_denied: hidden
+source_of_truth_for:
+- ops.alerts
+- ops.status
+data_class: internal
+access:
+- via: mcp
+  target: monitoring
+  key_tools:
+  - list_alerts
+  - get_host_status
+  - list_incidents
+  - get_metrics
+  - list_backups
+  - get_service_uptime
+  action_tools:
+  - acknowledge_alert
+  best_for: aktueller Zustand und Alarme, Backup-Läufe
+  freshness: live
+  data_class: internal
+content_hash: sha256:865d4ef21169c6a49552f3644fc9170297c310f9250bff8676aaded1dd4cba72
+generated_at: '2026-12-01T02:00:00Z'
+valid_until: '2030-01-01T00:00:00Z'

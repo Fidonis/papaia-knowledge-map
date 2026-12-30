@@ -2,21 +2,35 @@
 
 Thin adapters over MapService — the access rules live there (see service.py)
 and hold identically for the REST and admin surfaces. Read-only tools carry
-the readOnlyHint annotation; report_outcome writes only telemetry.
+the readOnlyHint annotation; report_outcome writes only telemetry, and one
+audit row per recorded outcome. describe_access and check_access are the
+standard operations of kit exposes.v1; their input is checked once more in
+front of the MCP path (guard.py), which answers a misfit with the error
+envelope.
 """
 
 from __future__ import annotations
 
 import logging
+from typing import Annotated, Literal, TypedDict
 
 from fastmcp import FastMCP
 from fastmcp.exceptions import ToolError
 from fastmcp.server.dependencies import get_http_request
+from pydantic import Field
 
+from auth.authz import log_audit_row, operation_row
 from auth.models import Caller
-from service import NAVIGATOR_PROMPT, InputError, MapService, Viewer
+from service import (
+    MAX_CHECK_ID_LEN,
+    MAX_CHECK_RESOURCES,
+    NAVIGATOR_PROMPT,
+    InputError,
+    MapService,
+    Viewer,
+)
 
-from .middleware import STATE_CALLER
+from .middleware import STATE_CALLER, STATE_PRINCIPAL
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +43,19 @@ def _viewer() -> Viewer:
     if caller is None:  # pragma: no cover — middleware guarantees this
         raise RuntimeError("request reached tools without an authenticated caller")
     return Viewer.of(caller)
+
+
+class AccessResource(TypedDict):
+    type: Literal["source"]
+    id: Annotated[str, Field(min_length=1, max_length=MAX_CHECK_ID_LEN)]
+
+
+def _audit_operation(operation: str, effect: str) -> None:
+    """One allowed audit row of this call (kit audit-per-write)."""
+    principal = getattr(get_http_request().state, STATE_PRINCIPAL, None)
+    if principal is None:  # pragma: no cover - middleware guarantees this
+        raise RuntimeError("request reached tools without a verified principal")
+    log_audit_row(operation_row(principal, operation=operation, effect=effect))
 
 
 def _checked(call):
@@ -106,6 +133,29 @@ def register_tools(mcp: FastMCP, service: MapService) -> None:
     @mcp.tool(
         annotations=_READ_ONLY,
         description=(
+            "The tool servers this account may be offered for a conversation, "
+            "with the text a model reads to choose among them (coverage, topics, "
+            "what each is NOT for and where to look instead, example questions), "
+            "plus `excluded` servers with their reason: `class_too_high` (the "
+            "conversation's `data_class` exceeds what the server may receive) or "
+            "`no_access` (role missing). Offer only `candidates`. `questions` "
+            "(up to 3, newest last) never filter; they only order the list. "
+            "A server without a known class limit stays on offer for every class; "
+            "its entry then says `class_checked: false` and `limits` says whether "
+            "the catalog was read (catalog), absent (none), unusable (invalid) or "
+            "broken since the last read with the last valid one still in use "
+            "(stale; limits may be out of date). "
+            "Servers hidden from the account appear nowhere."
+        ),
+    )
+    async def list_candidates(
+        questions: list[str] | None = None, data_class: str | None = None
+    ) -> dict:
+        return _checked(lambda: service.candidates(_viewer(), questions, data_class))
+
+    @mcp.tool(
+        annotations=_READ_ONLY,
+        description=(
             "Compact index of all knowledge sources and agents this account "
             "may use: system, one-line coverage, topics, access path types "
             "and the most important not-covered hint. Cheap; suited for "
@@ -130,10 +180,41 @@ def register_tools(mcp: FastMCP, service: MapService) -> None:
         outcome: str,
         better_source_id: str | None = None,
     ) -> dict:
-        return _checked(
+        result = _checked(
             lambda: service.record_outcome(
                 _viewer(), need, source_id, outcome, better_source_id
             )
+        )
+        if result.get("recorded") is True:
+            _audit_operation("report_outcome", "write")
+        return result
+
+    @mcp.tool(
+        annotations=_READ_ONLY,
+        description=(
+            "Which knowledge-map entries this account may read (their ids) and that it "
+            "may report outcomes. Ids only, no titles or content."
+        ),
+    )
+    async def describe_access() -> dict:
+        return service.describe_access(_viewer())
+
+    @mcp.tool(
+        annotations=_READ_ONLY,
+        description=(
+            "Whether this account has `right` (read, write or delete) on each given "
+            f"knowledge-map entry, at most {MAX_CHECK_RESOURCES} per call, answered in the "
+            "given order. Unknown entries are not allowed; no titles or content."
+        ),
+    )
+    async def check_access(
+        resources: Annotated[
+            list[AccessResource], Field(min_length=1, max_length=MAX_CHECK_RESOURCES)
+        ],
+        right: Literal["read", "write", "delete"],
+    ) -> dict:
+        return _checked(
+            lambda: service.check_access(_viewer(), [dict(r) for r in resources], right)
         )
 
     @mcp.resource(

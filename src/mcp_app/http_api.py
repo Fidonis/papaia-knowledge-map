@@ -13,7 +13,8 @@
              or from fewer role profiles than a refinement suggestion needs.
 
 Request bodies are capped at 16 KB; text arguments at the service's limits
-(400 on violation, 413 on an oversized body).
+(400 on violation, 413 on an oversized body, 422 for a value that
+names something unknown, e.g. a data class outside the platform scale).
 """
 
 from __future__ import annotations
@@ -31,10 +32,11 @@ from starlette.routing import Route
 
 from config import admin_token_problem
 from evaluation import GoldsetError, evaluate_split, load_goldset
+from mapstore.loader import MapError
 from masking import mask
 from rbac import strip_governance
 from refine import Refiner
-from service import MAX_ID_LEN, InputError, MapService, Viewer
+from service import MAX_ID_LEN, InputError, MapService, UnprocessableInput, Viewer
 
 from .middleware import STATE_CALLER
 
@@ -50,7 +52,7 @@ class _BodyTooLarge(Exception):
     pass
 
 
-async def _json_body(request: Request) -> dict:
+async def _raw_body(request: Request) -> bytes:
     declared = request.headers.get("content-length")
     if declared and declared.isdigit() and int(declared) > MAX_BODY_BYTES:
         raise _BodyTooLarge
@@ -61,11 +63,35 @@ async def _json_body(request: Request) -> dict:
         if size > MAX_BODY_BYTES:
             raise _BodyTooLarge
         chunks.append(chunk)
+    return b"".join(chunks)
+
+
+async def _json_body(request: Request) -> dict:
+    raw = await _raw_body(request)
     try:
-        body = json.loads(b"".join(chunks) or b"null")
+        body = json.loads(raw or b"null")
     except (ValueError, UnicodeDecodeError):
         return {}
     return body if isinstance(body, dict) else {}
+
+
+async def _optional_fields(request: Request, allowed: tuple[str, ...]) -> dict:
+    """The body of an operation whose fields are all optional. There, reading a
+    broken body or a misspelled field as empty would answer a narrower question
+    with the widest one (no data class: nothing left out), so both are refused.
+    No body at all stays allowed."""
+    raw = await _raw_body(request)
+    if not raw.strip():
+        return {}
+    try:
+        body = json.loads(raw)
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise InputError("request body must be a JSON object") from exc
+    if not isinstance(body, dict):
+        raise InputError("request body must be a JSON object")
+    if set(body) - set(allowed):
+        raise InputError(f"request body takes only the fields {', '.join(allowed)}")
+    return body
 
 
 def _bad(message: str, status: int = 400) -> JSONResponse:
@@ -80,6 +106,12 @@ def _handled(handler):
             return await handler(request)
         except _BodyTooLarge:
             return _bad(f"request body exceeds {MAX_BODY_BYTES} bytes", 413)
+        except MapError as exc:
+            # The detail names the map directory: it stays in the log.
+            logger.warning("knowledge map unavailable: %s", exc)
+            return _bad("the knowledge map is not available", 503)
+        except UnprocessableInput as exc:
+            return _bad(str(exc), 422)
         except InputError as exc:
             return _bad(str(exc))
 
@@ -127,6 +159,12 @@ def rest_routes(service: MapService) -> list[Route]:
     async def topics(request: Request) -> Response:
         return JSONResponse(service.topics(viewer(request)))
 
+    async def candidates(request: Request) -> Response:
+        body = await _optional_fields(request, ("questions", "data_class"))
+        return JSONResponse(
+            service.candidates(viewer(request), body.get("questions"), body.get("data_class"))
+        )
+
     async def describe(request: Request) -> Response:
         return JSONResponse(service.describe(viewer(request), request.path_params["source_id"]))
 
@@ -150,6 +188,7 @@ def rest_routes(service: MapService) -> list[Route]:
         Route("/api/v1/plan", _handled(plan), methods=["POST"]),
         Route("/api/v1/agents", _handled(agents), methods=["POST"]),
         Route("/api/v1/topics", _handled(topics), methods=["GET"]),
+        Route("/api/v1/candidates", _handled(candidates), methods=["POST"]),
         Route("/api/v1/sources/{source_id}", _handled(describe), methods=["GET"]),
         Route("/api/v1/outcome", _handled(outcome), methods=["POST"]),
     ]
@@ -410,8 +449,10 @@ def _public_settings(settings) -> dict:
         "learning_mode": settings.learning_mode,
         "refine_min_profiles": settings.refine_min_profiles,
         "refine_min_occurrences": settings.refine_min_occurrences,
-        "embedder": "api" if settings.embedding_api_url else "lexical",
-        "embedding_model": settings.embedding_model if settings.embedding_api_url else None,
+        "embedder": "api" if settings.effective_ranking == "embedding" else "lexical",
+        "embedding_model": (
+            settings.embedding_model if settings.effective_ranking == "embedding" else None
+        ),
         "audiences": [settings.oidc_audience],
         "goldset_configured": bool(settings.goldset_path),
     }

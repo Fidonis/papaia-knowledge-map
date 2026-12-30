@@ -7,6 +7,131 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-29
+
+The map can say which tool servers may be offered to a person for a
+conversation, ranks by a word matcher on request without any embedding call,
+offers the standard operations of the platform contract and reads catalogs
+with widgets. Nothing needs to change in a deployment to start; the notes under
+Migration list what behaves differently after the update.
+
+### Added
+
+- `describe_access` and `check_access`, the standard operations of the kit's
+  `exposes.v1` ("Rights check"), as MCP tools. `describe_access` names the ids
+  of the entries the account may read (`source` scope, sorted, present also
+  when empty) and that it may report outcomes, with `as_of`. `check_access`
+  answers per asked entry, in the asked order, whether the account has `read`,
+  `write` or `delete`: `read` follows the role trimming; `write` and `delete`
+  are never granted; unknown, hidden and acknowledged entries are all `false`.
+  Input that does not fit is refused with the `invalid_input` error envelope
+  and the sent correlation id. Every recorded `report_outcome` writes one
+  `papaia.audit/1` row (#19).
+- `list_candidates` (MCP) and `POST /api/v1/candidates`: the tool servers
+  that may be offered to a person for a conversation of a given `data_class`.
+  The map lists what it permits for that person and class; it does not
+  enforce access, each server still checks the person's token itself. Each
+  candidate has `server_id`, `source_ids`, `system`, a role-trimmed plain-text
+  `text` for the caller's model (coverage, topics with synonyms, what is not
+  covered and where to look instead, example questions; 1600 characters), the
+  remaining `tools` (every operation counts; a tool whose class limit is below
+  the conversation's class is withheld), `key_tools`, `tools_withheld`,
+  `max_class` (the lowest limit among the remaining tools), `class_checked` and
+  `unverified`. `excluded` lists servers with the reason `class_too_high` (no
+  tool left) or `no_access` (what `describe_source` acknowledges to the
+  person). Further fields: `abstention_code` (`no_visible_sources` when
+  `candidates` and `excluded` are both empty), `map_hash`, `as_of`. The
+  optional `questions` (up to 3) only order the list, by the word matcher over
+  the entries the person may see; no embedding call is made and nothing is
+  recorded in the telemetry. Servers hidden from the person appear nowhere.
+  - A tool or server without a known class limit is kept and marked
+    `class_checked: false`; a caller that must not offer unchecked servers has
+    to drop them itself. The top-level `limits` says where the limits come
+    from: `catalog` (read), `none` (no catalog), `invalid` (a catalog is
+    configured but never read validly) or `stale` (a valid catalog was read
+    and the file has since broken or gone: the last valid catalog stays in
+    use and a lowered limit in the broken file is not applied). The operator
+    gets one warning line for `invalid` and `stale`.
+  - A server whose describing entries only concern tools withheld for the
+    class is `unverified`, and its text says why. A source declares the
+    server of the same id also without an access path.
+  - Answers: an unknown `data_class` is 422 over REST and a tool error over
+    MCP; any other bad input (more than 3 questions, a question that is not a
+    non-empty string of at most 500 characters, a body that is not a JSON
+    object or carries another field than `questions` and `data_class`) is 400.
+  - The text budget keeps one note per distinct target server and clips long
+    notes before it drops any.
+- `KM_RANKING` (`auto`, `lexical`, `embedding`; default `auto`, the behaviour
+  of 0.3.1). `lexical` ranks by the word matcher even when an embedding
+  endpoint is configured and never calls it; `embedding` fails at startup
+  without an endpoint. Ranking quality depends on the embedding model, the
+  word matcher needs none, and `eval/turn/README.md` shows how to measure on
+  one's own map.
+- Routing answers carry `mode`: `embedding`, or `lexical` when the word
+  matcher alone ranked the request (no endpoint, or the endpoint failed).
+  The draft check of the entry editor reports it as well.
+
+### Changed
+
+- Without an embedding endpoint, routing ranks by a word matcher over the
+  structured fields of each source (system name, topic labels and synonyms,
+  example queries, coverage), with German and English stop words, light
+  stemming, compound matching and rarity weights counted over the whole map.
+  It replaces the hashed bag-of-tokens fallback; scores are the share of the
+  need's weighted words a source accounts for, between 0 and 1. A request on
+  which a configured embedding endpoint fails is ranked by the same word
+  matcher, stays marked `degraded` and is judged against the lexical floor.
+- Negative knowledge (`not_covered`, `counter_examples`) of requests ranked by
+  the word matcher compares normalised words (case, umlauts, stop words,
+  stems), so a note declared as "Rechnung" fires on "Rechnungen". Requests
+  ranked by an embedding keep the exact-token comparison of 0.3.1, and scores,
+  grades and ambiguity are unchanged there.
+- The vendored `papaia-kit` is the kit release v0.6.0 (commit `a4323c7`, wheel
+  SHA-256 `183be0ff...bf282b`; #33). A platform catalog whose entries carry start-page
+  `widgets`, an operator-lowered `data_class_declared` or a gateway model name
+  without the `papaia-` prefix is read. Before, the reader refused such a
+  catalog as a whole, and the map kept the last valid inventory, or none on the
+  first start. Widgets are not part of the map (#26).
+- A path of an inventoried server is visible when the entry and the path are:
+  a person sees the server over a path only if they satisfy the roles of the
+  entry and of the path (before, the path's roles replaced the entry's). This
+  applies to `describe_source`, `list_topics` and `list_candidates`.
+- Errors of the MCP tools that are not input errors, and a map that was never
+  loaded, no longer name the map directory to the caller (REST answers 503);
+  the detail stays in the log.
+- The audit rows of this server are recorded under the catalog id
+  `knowledge-map` (before: `knowledge-map.sources`).
+- The startup log and the admin settings report what actually ranks (`lexical`
+  under `KM_RANKING=lexical`, also with an endpoint set).
+- The reason text of `no_match_unmapped` and the navigator prompt now say that
+  an undescribed server is used only when the caller offers it, and last. The
+  prompt no longer describes the `handling` label as a note for the user only
+  and points the model to `list_candidates`.
+
+### Migration
+
+None is required. What differs after the update without any setting changed:
+
+1. **Ranking.** Without `KM_EMBEDDING_API_URL` the relevance floor is now
+   `KM_LEXICAL_ABSTENTION_THRESHOLD` (default 0.3) instead of
+   `KM_ABSTENTION_THRESHOLD` (default 0.25). The score is a different quantity
+   (a share of the need's weighted words, not a cosine), so a value you
+   calibrated for the old fallback does not carry over; set the new variable
+   if you did. With an endpoint, scores, floor, grades and ambiguity are
+   unchanged, except that a request on which the endpoint fails is ranked by
+   the word matcher against the lexical floor, whose default rose from 0.2 to
+   0.3.
+2. **Path visibility.** A person must satisfy the roles of the entry and of the
+   path to see a server over a path. Where a path carried roles the entry did
+   not allow, `describe_source` and `list_topics` now show less than before.
+3. **Errors.** MCP callers see a neutral message instead of the text of an
+   unexpected server error; the detail is in the log. REST answers 503 for a
+   map that could not be loaded.
+4. **Audit.** Rows carry the catalog id `knowledge-map`; adjust a filter that
+   matches `knowledge-map.sources`.
+5. **Callers.** The map offers three more tools (`describe_access`,
+   `check_access`, `list_candidates`); a caller that lists tools sees nine.
+
 ## [0.3.1] - 2026-12-16
 
 Security release: the image takes further Debian fixes. The server itself is
@@ -184,7 +309,8 @@ entry also lists the initial server.
   placeholder (`CHANGE_ME`, `GENERATE_…`, …) disables the admin API with a
   log line instead of guarding it.
 
-[Unreleased]: https://github.com/Fidonis/papaia-knowledge-map/compare/v0.3.1...main
+[Unreleased]: https://github.com/Fidonis/papaia-knowledge-map/compare/v0.4.0...main
+[0.4.0]: https://github.com/Fidonis/papaia-knowledge-map/releases/tag/v0.4.0
 [0.3.1]: https://github.com/Fidonis/papaia-knowledge-map/releases/tag/v0.3.1
 [0.3.0]: https://github.com/Fidonis/papaia-knowledge-map/releases/tag/v0.3.0
 [0.2.0]: https://github.com/Fidonis/papaia-knowledge-map/releases/tag/v0.2.0

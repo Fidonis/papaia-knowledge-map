@@ -1,0 +1,20 @@
+id: timesheets
+kind: mcp
+system: Zeiterfassung
+coverage: Gebuchte Arbeitsstunden je Person und Projekt
+undeclared: true
+access:
+- via: mcp
+  target: timesheets
+  key_tools:
+  - list_time_entries
+  - create_time_entry
+  - update_time_entry
+  - summarize_hours_by_project
+  - summarize_hours_by_person
+  - list_unsubmitted_weeks
+  data_class: personal
+data_class: personal
+content_hash: sha256:902198edb4a323c703c60f11c3078a54d829bf84880b15c87f7324ad3b6369b5
+generated_at: '2026-12-01T02:00:00Z'
+valid_until: '2030-01-01T00:00:00Z'

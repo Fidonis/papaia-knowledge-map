@@ -184,7 +184,8 @@ async def test_probe_service_scores_the_patched_text_not_the_cached_one(make_map
         > {r["source_id"]: r["confidence"] for r in before["results"]}["wiki.main"]
     )
     # The patched entry never enters the cache that serves the rendered map.
-    cached = [*svc.engine._centroids, *svc.engine._lexical_centroids]
+    # The engine of this service has no embedder, so the word index is its cache.
+    cached = list(svc.engine._words._matcher._index)
     assert cached and not any(identity.startswith("probe:") for _, identity in cached)
 
 

@@ -1,0 +1,22 @@
+id: monitoring
+kind: mcp
+system: IT-Überwachung
+coverage: Zustand der Server und Dienste, Störungen, Alarme und Auslastung
+undeclared: true
+access:
+- via: mcp
+  target: monitoring
+  key_tools:
+  - list_hosts
+  - get_host_status
+  - list_alerts
+  - acknowledge_alert
+  - get_metrics
+  - list_incidents
+  - get_service_uptime
+  - list_backups
+  data_class: internal
+data_class: internal
+content_hash: sha256:28fd2d0def370f716c0a081034b9f2c3a3e74659dd87fa7f2b27ca63b9c5fc6b
+generated_at: '2026-12-01T02:00:00Z'
+valid_until: '2030-01-01T00:00:00Z'

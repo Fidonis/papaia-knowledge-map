@@ -36,7 +36,7 @@ def main() -> None:
         settings.mcp_port,
         settings.mcp_path,
         settings.map_dir,
-        "api" if settings.embedding_api_url else "lexical-fallback",
+        "api" if settings.effective_ranking == "embedding" else "lexical (word matcher)",
     )
 
     app = create_app(settings)

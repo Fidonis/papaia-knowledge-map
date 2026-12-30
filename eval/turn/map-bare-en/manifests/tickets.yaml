@@ -1,0 +1,23 @@
+id: tickets
+kind: mcp
+system: Tasks and tickets
+coverage: Issues, fault reports and tasks of the teams with status and assignees
+undeclared: true
+access:
+- via: mcp
+  target: tickets
+  key_tools:
+  - search_issues
+  - get_issue
+  - create_issue
+  - update_issue
+  - transition_issue
+  - add_issue_comment
+  - list_sprints
+  - get_board
+  - assign_issue
+  data_class: internal
+data_class: internal
+content_hash: sha256:70e41d17c19c6cad4d6b5091535f0f0c5eac15103c4a0b8c3e22305b7f6d8fac
+generated_at: '2026-12-01T02:00:00Z'
+valid_until: '2030-01-01T00:00:00Z'

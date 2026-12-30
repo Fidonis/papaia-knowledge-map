@@ -1,0 +1,66 @@
+id: hr.master
+kind: source
+system: Personalstammdaten
+coverage: 'Personalstammdaten je Mitarbeiter: Eintrittsdatum, Abteilung, Vertragsart und Befristung, Wochenarbeitszeit, Privatadresse, Geburtsdatum, Bankverbindung und Notfallkontakt. Personenbezogene Daten, nur für die Personalabteilung.'
+topics:
+- id: hr.master
+  label: Stammdaten
+  synonyms:
+  - Personalstamm
+  - Mitarbeiterdaten
+  - Eintrittsdatum
+  - Betriebszugehörigkeit
+- id: hr.contract
+  label: Vertragsdaten
+  synonyms:
+  - befristet
+  - Wochenarbeitszeit
+  - Probezeit
+  - Teilzeit
+  - Vertragsart
+- id: hr.private
+  label: Private Angaben
+  synonyms:
+  - Privatadresse
+  - Geburtsdatum
+  - Geburtstag
+  - Bankverbindung
+  - Notfallkontakt
+not_covered:
+- what: dienstliche Durchwahl, E-Mail, Büro, Abteilung zum Nachschlagen
+  instead: wiki.staff-directory
+- what: Urlaub, Resturlaub, Abwesenheiten
+  instead: hr.leave
+- what: Personalakte mit Arbeitsvertrag, Zeugnissen, Abmahnungen, Gehaltsabrechnungen
+  instead: knowledge.personnel-files
+- what: gebuchte Arbeitsstunden
+  instead: timesheets.hours
+example_queries:
+- Seit wann ist Frau Muster bei uns beschäftigt?
+- Ist der Vertrag von Herrn Beispiel befristet?
+- Wie viele Wochenstunden hat die neue Kollegin in der Konstruktion?
+- Wie lautet die hinterlegte Privatadresse von Herrn Test für den Versand der Lohnsteuerbescheinigung?
+- Wer hat im März Geburtstag?
+counter_examples:
+- Welche Durchwahl hat Herr Beispiel?
+- Wie viele Urlaubstage hat Frau Muster noch?
+required_roles:
+- hr
+on_denied: acknowledge
+source_of_truth_for:
+- hr.master
+- hr.private
+data_class: employee
+access:
+- via: mcp
+  target: hr
+  key_tools:
+  - get_employee
+  - list_employees
+  - list_birthdays
+  best_for: Stammdaten einer Person oder Liste nach Abteilung und Vertragsart
+  freshness: live
+  data_class: employee
+content_hash: sha256:013530845822f3280834307a348535a1bb83583c6ba41e00812950f7db63aa1b
+generated_at: '2026-12-01T02:00:00Z'
+valid_until: '2030-01-01T00:00:00Z'

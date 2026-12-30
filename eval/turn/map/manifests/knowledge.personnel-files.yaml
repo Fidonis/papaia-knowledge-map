@@ -1,0 +1,71 @@
+id: knowledge.personnel-files
+kind: source
+system: Personalakten (Dokumentensammlung)
+coverage: 'Dokumentensammlung personnel-files: Arbeitsverträge, Zeugnisse, Abmahnungen, Gehaltsabrechnungen, Bewerbungsunterlagen sowie Bescheinigungen mit Gesundheitsbezug. Besondere Kategorien personenbezogener Daten, nur für die Personalabteilung.'
+topics:
+- id: hr.files
+  label: Personalakte
+  synonyms:
+  - Personalakte
+  - Arbeitsvertrag
+  - Zeugnis
+  - Bewerbung
+- id: hr.discipline
+  label: Disziplinarisches
+  synonyms:
+  - Abmahnung
+  - Kündigung
+  - Ermahnung
+- id: hr.payroll
+  label: Gehalt
+  synonyms:
+  - Gehaltsabrechnung
+  - Lohn
+  - Gehaltserhöhung
+  - Gehalt
+- id: hr.health
+  label: Gesundheitsbezogene Unterlagen
+  synonyms:
+  - Krankmeldung
+  - Arbeitsunfähigkeit
+  - Schwerbehinderung
+  - betriebliches Eingliederungsmanagement
+not_covered:
+- what: Stammdaten wie Eintritt, Vertragsart, Wochenstunden
+  instead: hr.master
+- what: Urlaub und Abwesenheiten
+  instead: hr.leave
+- what: Kunden- und Lieferantenverträge
+  instead: knowledge.contracts
+- what: allgemeine Regeln zur Einstellung und Einarbeitung
+  instead: wiki.main
+example_queries:
+- Welches Gehalt steht im Arbeitsvertrag von Frau Muster?
+- Gibt es eine Abmahnung in der Akte von Herrn Beispiel?
+- Wo liegt das Arbeitszeugnis von Herrn Test?
+- Liegt für die neue Konstrukteurin eine vollständige Bewerbungsmappe vor?
+- Was steht in der Gehaltsabrechnung von Herrn Beispiel für Februar?
+counter_examples:
+- Seit wann ist Frau Muster im Unternehmen?
+- Wie viele Urlaubstage hat Herr Beispiel noch?
+required_roles:
+- hr
+on_denied: hidden
+source_of_truth_for:
+- hr.files
+- hr.payroll
+data_class: special
+access:
+- via: rag
+  target: knowledge
+  collection: personnel-files
+  key_tools:
+  - search_collections
+  - get_passage
+  - get_document_metadata
+  best_for: Inhalte einzelner Personalakten, nur mit Rolle HR
+  freshness: täglicher Import
+  data_class: special
+content_hash: sha256:993b404bf63167fbd42dd735d0dfce286537df3ba36ac9798d2d5f7caf1f6e1e
+generated_at: '2026-12-01T02:00:00Z'
+valid_until: '2030-01-01T00:00:00Z'

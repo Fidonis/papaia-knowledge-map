@@ -12,13 +12,14 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 
 from auth.authz import AllowListSource, JwksFetcher, ServerAuthz, log_audit_row
-from config import Settings
-from mapstore.loader import MapStore
+from config import ConfigError, Settings
+from mapstore.loader import MapError, MapStore
 from routing.embedder import build_embedder
 from routing.engine import RoutingEngine
 from service import MapService
 from telemetry import Telemetry
 
+from .guard import StandardOperationGuard
 from .http_api import admin_routes, rest_routes
 from .middleware import AuthzMiddleware
 from .tools import register_tools
@@ -27,10 +28,19 @@ logger = logging.getLogger(__name__)
 
 
 def create_service(settings: Settings, store: MapStore) -> MapService:
-    embedder = build_embedder(
-        settings.embedding_api_url,
-        settings.embedding_api_key,
-        settings.embedding_model,
+    if settings.ranking == "embedding" and not settings.embedding_api_url:
+        raise ConfigError("KM_RANKING=embedding requires KM_EMBEDDING_API_URL")
+    # `lexical`: no embedder at all, so no request ever reaches the endpoint
+    # (routing, agents, the draft check of the entry editor all rank through
+    # the engine).
+    embedder = (
+        None
+        if settings.ranking == "lexical"
+        else build_embedder(
+            settings.embedding_api_url,
+            settings.embedding_api_key,
+            settings.embedding_model,
+        )
     )
     engine = RoutingEngine(
         store,
@@ -50,6 +60,9 @@ def create_service(settings: Settings, store: MapStore) -> MapService:
 def create_mcp(service: MapService) -> FastMCP:
     mcp: FastMCP = FastMCP(
         name="papaia-knowledge-map",
+        # Errors we did not raise as ToolError (a map that cannot be read names
+        # its directory) stay in the log; the caller gets a neutral message.
+        mask_error_details=True,
         instructions=(
             "Knowledge-source directory of this installation. Before "
             "answering from company systems, call find_knowledge_source with "
@@ -95,11 +108,18 @@ def create_app(settings: Settings, *, authz: ServerAuthz | None = None) -> Starl
         self_audience=settings.oidc_audience,
     )
     service = create_service(settings, store)
+    try:
+        store.limits_state()  # logs one line when the configured catalog is unusable
+    except MapError as exc:
+        logger.warning("knowledge map not loaded at start: %s", exc)
     mcp = create_mcp(service)
 
     app: Starlette = mcp.http_app(path=settings.mcp_path, transport="streamable-http")
     app.add_route("/health", _health, methods=["GET"])
     for route in [*rest_routes(service), *admin_routes(service)]:
         app.router.routes.append(route)
+    # Inner to outer: the guard of the standard operations' input runs behind the
+    # check chain, so only a verified caller's request body is read.
+    app.add_middleware(StandardOperationGuard, path=settings.mcp_path)
     app.add_middleware(AuthzMiddleware, authz=authz)
     return app

@@ -6,15 +6,15 @@
 # The wheel is copied unchanged from the kit's GitHub release v<version>
 # (SHA256SUMS and kit.lock of that release); it is never rebuilt here.
 # Check with:
-#   shasum -a 256 vendor/papaia-kit/0.1.0/papaia_kit-0.1.0-py3-none-any.whl
+#   shasum -a 256 vendor/papaia-kit/0.6.0/papaia_kit-0.6.0-py3-none-any.whl
 
-version = "0.1.0"
+version = "0.6.0"
 # Release build the wheel comes from: commit and SOURCE_DATE_EPOCH of the tag
-# v0.1.0.
-commit = "b0d9d819b7eef89ad3efd3c9916d604c776663dc"
-source_date_epoch = 1795884962
+# v0.6.0.
+commit = "a4323c74623e9545e0b014f4bb838183bb75cb4e"
+source_date_epoch = 1798395509
 
 [[files]]
-name = "papaia_kit-0.1.0-py3-none-any.whl"
-path = "vendor/papaia-kit/0.1.0/papaia_kit-0.1.0-py3-none-any.whl"
-sha256 = "e95ed57af96e1514b4cc3e5f773aa5b0ffb00478c741c2237833a1b55689a7e2"
+name = "papaia_kit-0.6.0-py3-none-any.whl"
+path = "vendor/papaia-kit/0.6.0/papaia_kit-0.6.0-py3-none-any.whl"
+sha256 = "183be0ffb13ba4c50b887849581d8ade1d00d1068fd4df0b9d6cce7688bf282b"

@@ -132,10 +132,16 @@ def mentions(need: str, source: Source) -> bool:
 def denied_stub(source: Source) -> dict:
     # Deliberately no handling label: a caller without access learns that the
     # source exists and which role it needs — nothing about its content.
-    return {
+    stub = {
         "source_id": source.id,
         "system": source.system,
         "access_denied": True,
         "required_roles": list(source.required_roles),
         "note": "this source exists but your account lacks the role to use it",
     }
+    if any(len(grant) > 1 for grant in source.role_grants):
+        # An inventoried server reached over a path with roles of its own needs
+        # the roles of the entry and of the path together; one name from a flat
+        # list would not grant it, so no list is shown.
+        del stub["required_roles"]
+    return stub

@@ -1,0 +1,70 @@
+id: inventory.stock
+kind: source
+system: Lager und Bestellungen
+coverage: Artikelstamm, Lagerbestand und Mindestbestände, Lieferanten, Bestellungen und deren Liefertermine, Reservierungen für Projekte.
+topics:
+- id: inv.stock
+  label: Lagerbestand
+  synonyms:
+  - Bestand
+  - auf Lager
+  - Mindestbestand
+  - Material verfügbar
+- id: inv.orders
+  label: Bestellungen
+  synonyms:
+  - Bestellung
+  - Einkauf
+  - Bestellnummer
+  - Lieferant bestellen
+- id: inv.delivery
+  label: Liefertermine
+  synonyms:
+  - wann kommt die Lieferung
+  - Lieferstatus
+  - Wareneingang erwartet
+- id: inv.suppliers
+  label: Lieferanten
+  synonyms:
+  - Lieferant
+  - Bezugsquelle
+  - Lieferantenliste
+not_covered:
+- what: Rechnungen von Lieferanten und Zahlungen
+  instead: accounting.invoices
+- what: Lieferantenverträge
+  instead: knowledge.contracts
+- what: Firmenfahrzeuge
+  instead: fleet.vehicles
+example_queries:
+- Wie viele Frequenzumrichter vom Typ FU-7 haben wir auf Lager?
+- Wann kommt die Bestellung bei Stahlhandel Test?
+- Welche Artikel sind unter Mindestbestand?
+- Welche Lieferanten haben wir für Linearführungen?
+- Reserviere zehn Stück M12-Schrauben für Projekt P-2026-014.
+counter_examples:
+- Wurde die Rechnung von Stahlhandel Test bezahlt?
+- Welche Kündigungsfrist hat der Rahmenvertrag mit Stahlhandel Test?
+required_roles:
+- staff
+on_denied: hidden
+data_class: internal
+access:
+- via: mcp
+  target: inventory
+  key_tools:
+  - search_articles
+  - get_stock
+  - list_purchase_orders
+  - get_delivery_status
+  - list_suppliers
+  - list_low_stock
+  action_tools:
+  - create_purchase_order
+  - reserve_stock
+  best_for: Bestände, Bestellungen und Liefertermine
+  freshness: live
+  data_class: internal
+content_hash: sha256:3715d2841a87cf961938a71d8179bbe7bd1f2b518eafbcf42ede38a4004f0724
+generated_at: '2026-12-01T02:00:00Z'
+valid_until: '2030-01-01T00:00:00Z'

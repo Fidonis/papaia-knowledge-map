@@ -1,0 +1,98 @@
+id: wiki.main
+kind: source
+system: Firmenwiki (Handbuch)
+coverage: Prozessbeschreibungen, Richtlinien (Reisekosten, Homeoffice, Beschaffung), Betriebsvereinbarungen, Beschlüsse der Geschäftsleitung, Einarbeitung neuer Mitarbeiter und das QM-Handbuch. Gleicher Inhalt live im Wiki und als nächtlicher Snapshot in der Dokumentensammlung handbook.
+topics:
+- id: org.processes
+  label: Prozesse und Abläufe
+  synonyms:
+  - Ablauf
+  - Verfahrensanweisung
+  - SOP
+  - Vorgehen
+  - wie läuft das
+- id: org.policies
+  label: Richtlinien und Regelungen
+  synonyms:
+  - Reiserichtlinie
+  - Dienstreise
+  - Spesen
+  - Homeoffice-Regel
+  - Betriebsvereinbarung
+  - Beschaffungsregel
+- id: org.decisions
+  label: Beschlüsse der Geschäftsleitung
+  synonyms:
+  - Beschluss
+  - Entscheidung
+  - GL-Protokoll
+  - Rundschreiben
+- id: org.onboarding
+  label: Einarbeitung
+  synonyms:
+  - Onboarding
+  - neuer Kollege
+  - Eintrittscheckliste
+  - erster Arbeitstag
+- id: quality.qm
+  label: QM-Handbuch
+  synonyms:
+  - Qualitätsmanagement
+  - ISO 9001
+  - Audit
+  - Prüfanweisung
+not_covered:
+- what: Durchwahlen, Büros und Zuständigkeiten einzelner Personen
+  instead: wiki.staff-directory
+- what: IT-Anleitungen wie VPN, Passwort, Drucker
+  instead: wiki.it-pages
+- what: Formulare und Vorlagen als Datei
+  instead: files.general
+- what: abgeschlossene Verträge
+  instead: knowledge.contracts
+- what: Dokumente einzelner Projekte
+  instead: projectfiles.projects
+example_queries:
+- Wie beantrage ich eine Dienstreise?
+- Was steht in der Homeoffice-Regelung?
+- Wo finde ich die Checkliste für neue Mitarbeiter?
+- Welchen Beschluss hat die Geschäftsleitung zur Beschaffung von Werkzeugen gefasst?
+- Wie läuft die Reklamationsbearbeitung nach dem QM-Handbuch ab?
+counter_examples:
+- Wie ist die Durchwahl der Buchhaltung?
+- Wie richte ich den VPN-Zugang auf meinem Laptop ein?
+required_roles:
+- staff
+on_denied: hidden
+source_of_truth_for:
+- org.processes
+- org.policies
+- org.decisions
+- quality.qm
+data_class: internal
+access:
+- via: mcp
+  target: wiki
+  key_tools:
+  - search_pages
+  - get_page
+  - list_spaces
+  - get_page_history
+  action_tools:
+  - create_page
+  - update_page
+  best_for: aktuelle Seiten, genaue Titel, Seitenhistorie, wer wann was geändert hat
+  freshness: live
+  data_class: internal
+- via: rag
+  target: knowledge
+  collection: handbook
+  key_tools:
+  - search_collections
+  - get_passage
+  best_for: inhaltliche Suche über alle Handbuchseiten bei unscharfer Formulierung, liefert die passende Textstelle
+  freshness: nächtlicher Snapshot (Stand 02:00 Uhr)
+  data_class: internal
+content_hash: sha256:2bdc6e576e35e0a672b5cbfa6347dd43418e1c9371fb2c8c1bfb3217f0e795a9
+generated_at: '2026-12-01T02:00:00Z'
+valid_until: '2030-01-01T00:00:00Z'

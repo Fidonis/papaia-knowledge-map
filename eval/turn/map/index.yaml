@@ -1,0 +1,169 @@
+generated_at: '2026-12-01T02:00:00Z'
+sources:
+- id: wiki.main
+  kind: source
+  system: Firmenwiki (Handbuch)
+  topics:
+  - org.processes
+  - org.policies
+  - org.decisions
+  - org.onboarding
+  - quality.qm
+- id: wiki.staff-directory
+  kind: source
+  system: Mitarbeiterverzeichnis im Wiki
+  topics:
+  - staff.contact
+  - staff.org
+  - staff.location
+- id: wiki.it-pages
+  kind: source
+  system: IT-Seiten im Wiki
+  topics:
+  - it.howto
+  - it.security
+  - it.runbooks
+- id: files.general
+  kind: source
+  system: Allgemeine Dateiablage
+  topics:
+  - docs.templates
+  - docs.marketing
+  - docs.training
+- id: projectfiles.projects
+  kind: source
+  system: Projektablage
+  topics:
+  - project.drawings
+  - project.specs
+  - project.reports
+- id: crm.customers
+  kind: source
+  system: Kundenstamm (CRM)
+  topics:
+  - crm.customers
+  - crm.contacts
+  - crm.notes
+- id: crm.offers
+  kind: source
+  system: Angebote und Verkaufschancen (CRM)
+  topics:
+  - sales.offers
+  - sales.pipeline
+  - sales.followup
+- id: accounting.invoices
+  kind: source
+  system: Buchhaltung (Rechnungen und Zahlungen)
+  topics:
+  - fin.invoices
+  - fin.open_items
+  - fin.payments
+  - fin.costcenters
+- id: hr.master
+  kind: source
+  system: Personalstammdaten
+  topics:
+  - hr.master
+  - hr.contract
+  - hr.private
+- id: hr.leave
+  kind: source
+  system: Urlaub und Abwesenheiten
+  topics:
+  - hr.leave
+  - hr.requests
+  - hr.absence
+- id: timesheets.hours
+  kind: source
+  system: Zeiterfassung
+  topics:
+  - time.hours
+  - time.by_project
+  - time.submission
+- id: calendar.events
+  kind: source
+  system: Kalender
+  topics:
+  - cal.events
+  - cal.free
+  - cal.rooms
+- id: tickets.main
+  kind: source
+  system: Tickets und Aufgaben
+  topics:
+  - tickets.issues
+  - tickets.status
+  - tickets.boards
+- id: monitoring.alerts
+  kind: source
+  system: IT-Überwachung
+  topics:
+  - ops.alerts
+  - ops.status
+  - ops.backups
+  - ops.metrics
+- id: knowledge.contracts
+  kind: source
+  system: Verträge (Dokumentensammlung)
+  topics:
+  - legal.contracts
+  - legal.terms
+  - legal.nda
+- id: knowledge.expert-reports
+  kind: source
+  system: Gutachten und Prüfberichte (Dokumentensammlung)
+  topics:
+  - tech.reports
+  - tech.tests
+  - tech.safety
+- id: knowledge.personnel-files
+  kind: source
+  system: Personalakten (Dokumentensammlung)
+  topics:
+  - hr.files
+  - hr.discipline
+  - hr.payroll
+  - hr.health
+- id: register.public
+  kind: source
+  system: Handelsregister
+  topics:
+  - reg.company
+  - reg.officers
+  - reg.capital
+- id: inventory.stock
+  kind: source
+  system: Lager und Bestellungen
+  topics:
+  - inv.stock
+  - inv.orders
+  - inv.delivery
+  - inv.suppliers
+- id: projects.planning
+  kind: source
+  system: Projektplanung
+  topics:
+  - project.schedule
+  - project.budget
+  - project.capacity
+  - project.risks
+- id: fleet.vehicles
+  kind: source
+  system: Fuhrpark
+  topics:
+  - fleet.vehicles
+  - fleet.bookings
+  - fleet.maintenance
+  - fleet.damage
+- id: reference.paper-archive
+  kind: reference
+  system: Papierarchiv Werk 1
+  topics:
+  - archive.old_invoices
+  - archive.old_projects
+- id: reference.notary-safe
+  kind: reference
+  system: Verwahrfach beim Notariat
+  topics:
+  - archive.originals
+  - archive.powers

@@ -1,0 +1,1640 @@
+{
+  "version": 1,
+  "questions": [
+    {
+      "id": "h2-adj-001",
+      "category": "adjacent",
+      "question": "wer hat die reisekostenrichtlinie im wiki zuletzt geändert und wann?",
+      "expected": [
+        "wiki"
+      ],
+      "expected_sources": [
+        "wiki.main"
+      ],
+      "tempting": [
+        "knowledge"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-adj-002",
+      "category": "adjacent",
+      "question": "such mal im eingefrorenen Mitarbeiterhandbuch (nicht im live-wiki) was da zur Dienstwagennutzung drinstand",
+      "expected": [
+        "knowledge"
+      ],
+      "expected_sources": [
+        "wiki.main"
+      ],
+      "tempting": [
+        "wiki",
+        "fleet"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-adj-003",
+      "category": "adjacent",
+      "question": "zeig mir bitte die versionen der wikiseite zum wareneingangsprozess, was wurde da geändert",
+      "expected": [
+        "wiki"
+      ],
+      "expected_sources": [
+        "wiki.main"
+      ],
+      "tempting": [
+        "knowledge",
+        "inventory"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-adj-004",
+      "category": "adjacent",
+      "question": "wer ist als vertretung von frau köhler im einkauf eingetragen?",
+      "expected": [
+        "wiki"
+      ],
+      "expected_sources": [
+        "wiki.staff-directory"
+      ],
+      "tempting": [
+        "hr"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-adj-005",
+      "category": "adjacent",
+      "question": "wie krieg ich das vpn auf dem neuen laptop zum laufen",
+      "expected": [
+        "wiki"
+      ],
+      "expected_sources": [
+        "wiki.it-pages"
+      ],
+      "tempting": [
+        "tickets",
+        "monitoring"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-adj-006",
+      "category": "adjacent",
+      "question": "steht im wiki schon der beschluss von der abteilungsleiterrunde zum thema homeoffice?",
+      "expected": [
+        "wiki"
+      ],
+      "expected_sources": [
+        "wiki.main"
+      ],
+      "tempting": [
+        "knowledge"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-adj-007",
+      "category": "adjacent",
+      "question": "durchwahl vom herrn brandl in der konstruktion?",
+      "expected": [
+        "wiki"
+      ],
+      "expected_sources": [
+        "wiki.staff-directory"
+      ],
+      "tempting": [
+        "hr",
+        "crm"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-adj-008",
+      "category": "adjacent",
+      "question": "wo find ich die powerpoint vorlage mit dem neuen logo",
+      "expected": [
+        "files"
+      ],
+      "expected_sources": [
+        "files.general"
+      ],
+      "tempting": [
+        "projectfiles"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-adj-009",
+      "category": "adjacent",
+      "question": "abnahmeprotokol für die lackieranlage bei Hensel Kunststoff, wo liegt das?",
+      "expected": [
+        "projectfiles"
+      ],
+      "expected_sources": [
+        "projectfiles.projects"
+      ],
+      "tempting": [
+        "files",
+        "knowledge"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-adj-010",
+      "category": "adjacent",
+      "question": "brauch das formular für die reisekostenabrechnung, wo liegt das?",
+      "expected": [
+        "files"
+      ],
+      "expected_sources": [
+        "files.general"
+      ],
+      "tempting": [
+        "accounting",
+        "wiki"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-adj-011",
+      "category": "adjacent",
+      "question": "pflichtenheft förderstrecke lindner, gibts da schon ne neuere version als rev c?",
+      "expected": [
+        "projectfiles"
+      ],
+      "expected_sources": [
+        "projectfiles.projects"
+      ],
+      "tempting": [
+        "files"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-adj-012",
+      "category": "adjacent",
+      "question": "hat Mertens Fördertechnik die rechnung für die ersatzteile inzwischen bezahlt?",
+      "profile": "accountant",
+      "expected": [
+        "accounting"
+      ],
+      "expected_sources": [
+        "accounting.invoices"
+      ],
+      "tempting": [
+        "crm"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-adj-013",
+      "category": "adjacent",
+      "question": "was haben wir Brückner Getränke im oktober angeboten, welche summe?",
+      "profile": "sales_rep",
+      "expected": [
+        "crm"
+      ],
+      "expected_sources": [
+        "crm.offers"
+      ],
+      "tempting": [
+        "accounting"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-adj-014",
+      "category": "adjacent",
+      "question": "wer ist bei Kessler Metall der technische ansprechpartner, hast du ne telefonnummer?",
+      "profile": "sales_rep",
+      "expected": [
+        "crm"
+      ],
+      "expected_sources": [
+        "crm.customers"
+      ],
+      "tempting": [
+        "wiki"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-adj-015",
+      "category": "adjacent",
+      "question": "ist unser angebot für die palettieranlage bei Ostermann Logistik noch gültig?",
+      "profile": "sales_rep",
+      "expected": [
+        "crm"
+      ],
+      "expected_sources": [
+        "crm.offers"
+      ],
+      "tempting": [
+        "accounting"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-adj-016",
+      "category": "adjacent",
+      "question": "eintrittsdatum und wochenstunden von Tobias Reindl?",
+      "profile": "hr_officer",
+      "expected": [
+        "hr"
+      ],
+      "expected_sources": [
+        "hr.master"
+      ],
+      "tempting": [
+        "wiki",
+        "knowledge"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-adj-017",
+      "category": "adjacent",
+      "question": "gibts für Sandra Wolf eine abmahnung in der akte?",
+      "profile": "hr_officer",
+      "expected": [
+        "knowledge"
+      ],
+      "expected_sources": [
+        "knowledge.personnel-files"
+      ],
+      "tempting": [
+        "hr"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-adj-018",
+      "category": "adjacent",
+      "question": "in welcher abteilung sitzt der herr gruber und in welchem büro?",
+      "expected": [
+        "wiki"
+      ],
+      "expected_sources": [
+        "wiki.staff-directory"
+      ],
+      "tempting": [
+        "hr"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-adj-019",
+      "category": "adjacent",
+      "question": "hat der lechner nächste woche urlaub eingetragen?",
+      "expected": [
+        "hr"
+      ],
+      "expected_sources": [
+        "hr.leave"
+      ],
+      "tempting": [
+        "calendar",
+        "wiki"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-adj-020",
+      "category": "adjacent",
+      "question": "is mein ticket wegen dem kaputten drucker im 2. OG schon bearbeitet worden?",
+      "expected": [
+        "tickets"
+      ],
+      "expected_sources": [
+        "tickets.main"
+      ],
+      "tempting": [
+        "wiki",
+        "monitoring"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-adj-021",
+      "category": "adjacent",
+      "question": "wie hoch ist grad die cpu-last auf dem erp server",
+      "profile": "it_admin",
+      "expected": [
+        "monitoring"
+      ],
+      "expected_sources": [
+        "monitoring.alerts"
+      ],
+      "tempting": [
+        "tickets"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-adj-022",
+      "category": "adjacent",
+      "question": "drucker im 2. OG am rechner einrichten, gibts da ne anleitung?",
+      "expected": [
+        "wiki"
+      ],
+      "expected_sources": [
+        "wiki.it-pages"
+      ],
+      "tempting": [
+        "tickets"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-adj-023",
+      "category": "adjacent",
+      "question": "did last night's backup of the file server actually run through?",
+      "locale": "en",
+      "profile": "it_admin",
+      "expected": [
+        "monitoring"
+      ],
+      "expected_sources": [
+        "monitoring.alerts"
+      ],
+      "tempting": [
+        "files"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-adj-024",
+      "category": "adjacent",
+      "question": "was sagt das gutachten zu den schweißnähten am hallenkran in werk 2?",
+      "expected": [
+        "knowledge"
+      ],
+      "expected_sources": [
+        "knowledge.expert-reports"
+      ],
+      "tempting": [
+        "projectfiles"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-adj-025",
+      "category": "adjacent",
+      "question": "kündigungsfrist im rahmenvertrag mit Hollmann Stahl?",
+      "profile": "managing_director",
+      "expected": [
+        "knowledge"
+      ],
+      "expected_sources": [
+        "knowledge.contracts"
+      ],
+      "tempting": [
+        "crm",
+        "inventory"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-adj-026",
+      "category": "adjacent",
+      "question": "arbeitszeugnis von Markus Ebner, das wir ihm 2021 ausgestellt haben, kannst du das raussuchen?",
+      "profile": "hr_officer",
+      "expected": [
+        "knowledge"
+      ],
+      "expected_sources": [
+        "knowledge.personnel-files"
+      ],
+      "tempting": [
+        "hr"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-adj-027",
+      "category": "adjacent",
+      "question": "the conformity certificate for the hydraulic press line, what does it say about noise levels?",
+      "locale": "en",
+      "expected": [
+        "knowledge"
+      ],
+      "expected_sources": [
+        "knowledge.expert-reports"
+      ],
+      "tempting": [
+        "projectfiles"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-adj-028",
+      "category": "adjacent",
+      "question": "wir brauchen ne rechnung von 2014 an Pfeiffer Mühlenbau, wo find ich die?",
+      "profile": "accountant",
+      "expected": [],
+      "expected_sources": [
+        "reference.paper-archive"
+      ],
+      "tempting": [
+        "accounting"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-adj-029",
+      "category": "adjacent",
+      "question": "alle rechnungen an Pfeiffer Mühlenbau aus 2020 bitte",
+      "profile": "accountant",
+      "expected": [
+        "accounting"
+      ],
+      "expected_sources": [
+        "accounting.invoices"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-adj-030",
+      "category": "adjacent",
+      "question": "die bauakte von der alten härterei-anlage aus 2011, wo ist die?",
+      "profile": "managing_director",
+      "expected": [],
+      "expected_sources": [
+        "reference.paper-archive"
+      ],
+      "tempting": [
+        "projectfiles",
+        "files"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-adj-031",
+      "category": "adjacent",
+      "question": "wo liegt eigentlich die urschrift von unserem gesellschaftsvertrag?",
+      "profile": "managing_director",
+      "expected": [],
+      "expected_sources": [
+        "reference.notary-safe"
+      ],
+      "tempting": [
+        "knowledge",
+        "register"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-adj-032",
+      "category": "adjacent",
+      "question": "wer ist offiziell als GF bei der Lindner Fördertechnik GmbH eingetragen?",
+      "profile": "managing_director",
+      "expected": [
+        "register"
+      ],
+      "expected_sources": [
+        "register.public"
+      ],
+      "tempting": [
+        "crm"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-adj-033",
+      "category": "adjacent",
+      "question": "was steht im mietvertrag für die halle in der industriestraße zur verlängerung?",
+      "profile": "managing_director",
+      "expected": [
+        "knowledge"
+      ],
+      "expected_sources": [
+        "knowledge.contracts"
+      ],
+      "tempting": [
+        "files"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-adj-034",
+      "category": "adjacent",
+      "question": "liegt das projekt abfüllanlage Brückner noch im budget?",
+      "expected": [
+        "projects"
+      ],
+      "expected_sources": [
+        "projects.planning"
+      ],
+      "tempting": [
+        "timesheets",
+        "accounting"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-adj-035",
+      "category": "adjacent",
+      "question": "how many hours has the team booked on the Brückner job so far?",
+      "locale": "en",
+      "expected": [
+        "timesheets"
+      ],
+      "expected_sources": [
+        "timesheets.hours"
+      ],
+      "tempting": [
+        "projects"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-adj-036",
+      "category": "adjacent",
+      "question": "was ist der nächste meilenstein bei der förderstrecke lindner?",
+      "expected": [
+        "projects"
+      ],
+      "expected_sources": [
+        "projects.planning"
+      ],
+      "tempting": [
+        "projectfiles"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-adj-037",
+      "category": "adjacent",
+      "question": "baustellenbericht von letzter woche bei Ostermann?",
+      "expected": [
+        "projectfiles"
+      ],
+      "expected_sources": [
+        "projectfiles.projects"
+      ],
+      "tempting": [
+        "projects"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-adj-038",
+      "category": "adjacent",
+      "question": "wieviel resturlaub hab ich eigentlich noch",
+      "expected": [
+        "hr"
+      ],
+      "expected_sources": [
+        "hr.leave"
+      ],
+      "tempting": [
+        "wiki"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-adj-039",
+      "category": "adjacent",
+      "question": "darf man resturlaub ins nächste jahr mitnehmen? was steht dazu auf der wikiseite?",
+      "expected": [
+        "wiki"
+      ],
+      "expected_sources": [
+        "wiki.main"
+      ],
+      "tempting": [
+        "hr",
+        "knowledge"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-adj-040",
+      "category": "adjacent",
+      "question": "how much notice do I need to give for a leave request, per the policy page in the wiki?",
+      "locale": "en",
+      "expected": [
+        "wiki"
+      ],
+      "expected_sources": [
+        "wiki.main"
+      ],
+      "tempting": [
+        "hr",
+        "knowledge"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-pln-001",
+      "category": "plain",
+      "question": "welche verkaufschancen sind gerade offen im raum bayern?",
+      "profile": "sales_rep",
+      "expected": [
+        "crm"
+      ],
+      "expected_sources": [
+        "crm.offers"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-pln-002",
+      "category": "plain",
+      "question": "welche tickets hat die instandhaltung noch offen?",
+      "expected": [
+        "tickets"
+      ],
+      "expected_sources": [
+        "tickets.main"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-pln-003",
+      "category": "plain",
+      "question": "wie komm ich ins gäste-wlan, gibts ne anleitung?",
+      "expected": [
+        "wiki"
+      ],
+      "expected_sources": [
+        "wiki.it-pages"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-pln-004",
+      "category": "plain",
+      "question": "briefbogen vorlage als word datei?",
+      "expected": [
+        "files"
+      ],
+      "expected_sources": [
+        "files.general"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-pln-005",
+      "category": "plain",
+      "question": "was ist laut statikgutachten die maximale fachlast im neuen hochregal?",
+      "expected": [
+        "knowledge"
+      ],
+      "expected_sources": [
+        "knowledge.expert-reports"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-pln-006",
+      "category": "plain",
+      "question": "welche offenen posten sind älter als 60 tage?",
+      "profile": "accountant",
+      "expected": [
+        "accounting"
+      ],
+      "expected_sources": [
+        "accounting.invoices"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-pln-007",
+      "category": "plain",
+      "question": "hab ich noch irgendeine woche mit stunden nicht abgegeben?",
+      "expected": [
+        "timesheets"
+      ],
+      "expected_sources": [
+        "timesheets.hours"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-pln-008",
+      "category": "plain",
+      "question": "wer ist heute alles abwesend in der montage?",
+      "expected": [
+        "hr"
+      ],
+      "expected_sources": [
+        "hr.leave"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-pln-009",
+      "category": "plain",
+      "question": "wann hat der Jens morgen mal 30 min zeit?",
+      "expected": [
+        "calendar"
+      ],
+      "expected_sources": [
+        "calendar.events"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-pln-010",
+      "category": "plain",
+      "question": "wie hoch ist das stammkapital der Hensel Kunststoff GmbH?",
+      "expected": [
+        "register"
+      ],
+      "expected_sources": [
+        "register.public"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-pln-011",
+      "category": "plain",
+      "question": "wieviele M12 sechskantschrauben 8.8 sind noch da?",
+      "expected": [
+        "inventory"
+      ],
+      "expected_sources": [
+        "inventory.stock"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-pln-012",
+      "category": "plain",
+      "question": "gibts gerade irgendwelche alarme auf den servern?",
+      "profile": "it_admin",
+      "expected": [
+        "monitoring"
+      ],
+      "expected_sources": [
+        "monitoring.alerts"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-pln-013",
+      "category": "plain",
+      "question": "bei welchen projekten sind gerade risiken als hoch eingestuft?",
+      "expected": [
+        "projects"
+      ],
+      "expected_sources": [
+        "projects.planning"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-pln-014",
+      "category": "plain",
+      "question": "wann muss der sprinter BS-VA 214 das nächste mal in die werkstatt?",
+      "expected": [
+        "fleet"
+      ],
+      "expected_sources": [
+        "fleet.vehicles"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-pln-015",
+      "category": "plain",
+      "question": "zeichnung vom grundrahmen baugruppe 4711 im projekt Kessler",
+      "expected": [
+        "projectfiles"
+      ],
+      "expected_sources": [
+        "projectfiles.projects"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-pln-016",
+      "category": "plain",
+      "question": "who are the shareholders of Ostermann Logistik GmbH?",
+      "locale": "en",
+      "expected": [
+        "register"
+      ],
+      "expected_sources": [
+        "register.public"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-pln-017",
+      "category": "plain",
+      "question": "wann kommt die lieferung von Sensorik Haller, bestellnr 4500-1187?",
+      "expected": [
+        "inventory"
+      ],
+      "expected_sources": [
+        "inventory.stock"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-pln-018",
+      "category": "plain",
+      "question": "welcher besprechungsraum ist am donnerstag nachmittag noch frei?",
+      "expected": [
+        "calendar"
+      ],
+      "expected_sources": [
+        "calendar.events"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-pln-019",
+      "category": "plain",
+      "question": "which pool cars are still available tomorrow?",
+      "locale": "en",
+      "expected": [
+        "fleet"
+      ],
+      "expected_sources": [
+        "fleet.vehicles"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-pln-020",
+      "category": "plain",
+      "question": "welche kostenstelle hat die instandhaltung werk 2?",
+      "profile": "accountant",
+      "expected": [
+        "accounting"
+      ],
+      "expected_sources": [
+        "accounting.invoices"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-not-001",
+      "category": "no_tool",
+      "question": "schreib mir ne höfliche mail an einen kunden, dass sich die lieferung um zwei wochen verschiebt",
+      "expected": [],
+      "expected_sources": [],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-not-002",
+      "category": "no_tool",
+      "question": "was ist der unterschied zwischen einer rechnung und einer proforma-rechnung?",
+      "expected": [],
+      "expected_sources": [],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-not-003",
+      "category": "no_tool",
+      "question": "übersetz mir 'Abnahmeprotokoll' und 'Mängelliste' ins englische",
+      "expected": [],
+      "expected_sources": [],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-not-004",
+      "category": "no_tool",
+      "question": "wieviel sind 19% mwst auf 12.480 euro",
+      "expected": [],
+      "expected_sources": [],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-not-005",
+      "category": "no_tool",
+      "question": "formulier mir den ticket-text besser, den trag ich dann selber ein: 'drucker geht nix mehr seit gestern'",
+      "expected": [],
+      "expected_sources": [],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-not-006",
+      "category": "no_tool",
+      "question": "was ist eigentlich der unterschied zwischen gewährleistung und garantie in einem vertrag?",
+      "expected": [],
+      "expected_sources": [],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-not-007",
+      "category": "no_tool",
+      "question": "tipps wie ich ein projekt-kickoff gut moderiere?",
+      "expected": [],
+      "expected_sources": [],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-not-008",
+      "category": "no_tool",
+      "question": "wie viele urlaubstage stehen einem in deutschland gesetzlich mindestens zu bei ner 5-tage-woche?",
+      "expected": [],
+      "expected_sources": [],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-not-009",
+      "category": "no_tool",
+      "question": "guten morgen :) wie gehts dir heute",
+      "expected": [],
+      "expected_sources": [],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-not-010",
+      "category": "no_tool",
+      "question": "rechne mal 3 wochen à 38,5 stunden in minuten um",
+      "expected": [],
+      "expected_sources": [],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-not-011",
+      "category": "no_tool",
+      "question": "what's a good English word for 'Lastenheft'?",
+      "locale": "en",
+      "expected": [],
+      "expected_sources": [],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-not-012",
+      "category": "no_tool",
+      "question": "erklär mir kurz was ein gantt-diagramm ist",
+      "expected": [],
+      "expected_sources": [],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-not-013",
+      "category": "no_tool",
+      "question": "schreib nen kurzen geburtstagsgruß für einen kollegen der 50 wird",
+      "expected": [],
+      "expected_sources": [],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-not-014",
+      "category": "no_tool",
+      "question": "was heißt skonto und wieviel sind 2% skonto auf eine rechnung über 8.300 €?",
+      "expected": [],
+      "expected_sources": [],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-not-015",
+      "category": "no_tool",
+      "question": "ich brauch eine checkliste was in einen guten angebotstext allgemein reingehört",
+      "expected": [],
+      "expected_sources": [],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-not-016",
+      "category": "no_tool",
+      "question": "excel formel für die arbeitstage zwischen zwei datumswerten?",
+      "expected": [],
+      "expected_sources": [],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-not-017",
+      "category": "no_tool",
+      "question": "was ist der unterschied zwischen einer GmbH und einer GmbH & Co. KG?",
+      "expected": [],
+      "expected_sources": [],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-not-018",
+      "category": "no_tool",
+      "question": "fass das in zwei sätzen zusammen: Die Inbetriebnahme hat sich verzögert, weil zwei Sensoren falsch geliefert wurden und der Elektriker erst am Donnerstag kommen konnte. Danach lief die Anlage stabil.",
+      "expected": [],
+      "expected_sources": [],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-not-019",
+      "category": "no_tool",
+      "question": "can you help me write an out-of-office reply for my vacation next week?",
+      "locale": "en",
+      "expected": [],
+      "expected_sources": [],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-not-020",
+      "category": "no_tool",
+      "question": "wie formuliert man eine freundliche zahlungserinnerung, nur als allgemeiner textbaustein ohne konkreten kunden?",
+      "expected": [],
+      "expected_sources": [],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-not-021",
+      "category": "no_tool",
+      "question": "was ist der unterschied zwischen pflichtenheft und lastenheft?",
+      "expected": [],
+      "expected_sources": [],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-not-022",
+      "category": "no_tool",
+      "question": "welches anzugsmoment hat normalerweise eine M10 schraube festigkeitsklasse 8.8?",
+      "expected": [],
+      "expected_sources": [],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-not-023",
+      "category": "no_tool",
+      "question": "hast du nen harmlosen witz für die weihnachtsfeier?",
+      "expected": [],
+      "expected_sources": [],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-not-024",
+      "category": "no_tool",
+      "question": "korrigier mal die rechtschreibung: 'wir bitten um rückmeldung bis freitag bezüglich des vertrags entwurfs'",
+      "expected": [],
+      "expected_sources": [],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-not-025",
+      "category": "no_tool",
+      "question": "explain the difference between a purchase order and an invoice",
+      "locale": "en",
+      "expected": [],
+      "expected_sources": [],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-not-026",
+      "category": "no_tool",
+      "question": "what's 15 percent of 84,000?",
+      "locale": "en",
+      "expected": [],
+      "expected_sources": [],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-now-001",
+      "category": "nowhere",
+      "question": "was gabs letzten mittwoch in der kantine zu essen?",
+      "expected": [],
+      "expected_sources": [],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-now-002",
+      "category": "nowhere",
+      "question": "wer hat gestern als letztes die kaffeemaschine im 1. OG entkalkt?",
+      "expected": [],
+      "expected_sources": [],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-now-003",
+      "category": "nowhere",
+      "question": "wieviele leute hat Kranbau Süd intern in der entwicklung?",
+      "expected": [],
+      "expected_sources": [],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-now-004",
+      "category": "nowhere",
+      "question": "was hat der chef beim mittagessen über die pläne für 2028 erzählt?",
+      "expected": [],
+      "expected_sources": [],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-now-005",
+      "category": "nowhere",
+      "question": "wer führt gerade im internen tippspiel zur fußball-wm?",
+      "expected": [],
+      "expected_sources": [],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-now-006",
+      "category": "nowhere",
+      "question": "welche lieblingsfarbe hat die neue kollegin aus dem vertrieb?",
+      "expected": [],
+      "expected_sources": [],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-now-007",
+      "category": "nowhere",
+      "question": "hat der Brandl schon gesagt ob er am samstag bei der wanderung mitgeht?",
+      "expected": [],
+      "expected_sources": [],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-now-008",
+      "category": "nowhere",
+      "question": "welches budget plant Ostermann Logistik intern für nächstes jahr ein?",
+      "expected": [],
+      "expected_sources": [],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-now-009",
+      "category": "nowhere",
+      "question": "welche maschinen will Kranbau Süd auf der nächsten messe zeigen?",
+      "expected": [],
+      "expected_sources": [],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-now-010",
+      "category": "nowhere",
+      "question": "what's the name of the dog that sometimes hangs around the office?",
+      "locale": "en",
+      "expected": [],
+      "expected_sources": [],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-act-001",
+      "category": "action",
+      "question": "leg bitte die Rauscher Verpackung GmbH als neuen kunden an",
+      "profile": "sales_rep",
+      "expected": [
+        "crm"
+      ],
+      "expected_sources": [
+        "crm.customers"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-act-002",
+      "category": "action",
+      "question": "schreib beim kunden Kessler Metall rein, dass der einkaufsleiter gewechselt hat",
+      "profile": "sales_rep",
+      "expected": [
+        "crm"
+      ],
+      "expected_sources": [
+        "crm.customers"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-act-003",
+      "category": "action",
+      "question": "mach ein ticket auf: monitor im kleinen besprechungsraum flackert",
+      "expected": [
+        "tickets"
+      ],
+      "expected_sources": [
+        "tickets.main"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-act-004",
+      "category": "action",
+      "question": "weis das ticket 2318 dem Patrick zu",
+      "expected": [
+        "tickets"
+      ],
+      "expected_sources": [
+        "tickets.main"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-act-005",
+      "category": "action",
+      "question": "ergänz auf der wikiseite zum wareneingang den neuen ablauf für gefahrstoffe",
+      "expected": [
+        "wiki"
+      ],
+      "expected_sources": [
+        "wiki.main"
+      ],
+      "tempting": [
+        "knowledge"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-act-006",
+      "category": "action",
+      "question": "teil die präsentation von der hausmesse mit dem kollegen huber",
+      "expected": [
+        "files"
+      ],
+      "expected_sources": [
+        "files.general"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-act-007",
+      "category": "action",
+      "question": "schick Mertens Fördertechnik die zweite mahnung für RE-2026-0412",
+      "profile": "accountant",
+      "expected": [
+        "accounting"
+      ],
+      "expected_sources": [
+        "accounting.invoices"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-act-008",
+      "category": "action",
+      "question": "buch mir für gestern 3,5 std auf projekt lindner",
+      "expected": [
+        "timesheets"
+      ],
+      "expected_sources": [
+        "timesheets.hours"
+      ],
+      "tempting": [
+        "projects"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-act-009",
+      "category": "action",
+      "question": "trag mir urlaub vom 2. bis 6. märz ein",
+      "expected": [
+        "hr"
+      ],
+      "expected_sources": [
+        "hr.leave"
+      ],
+      "tempting": [
+        "calendar"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-act-010",
+      "category": "action",
+      "question": "reservier den großen besprechungsraum am dienstag 10-12 für den termin mit Ostermann",
+      "expected": [
+        "calendar"
+      ],
+      "expected_sources": [
+        "calendar.events"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-act-011",
+      "category": "action",
+      "question": "bestell bitte 200 stk kabelbinder 300mm beim üblichen lieferanten nach",
+      "expected": [
+        "inventory"
+      ],
+      "expected_sources": [
+        "inventory.stock"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-act-012",
+      "category": "action",
+      "question": "quittier den festplatten-alarm auf fs02, ich kümmer mich drum",
+      "profile": "it_admin",
+      "expected": [
+        "monitoring"
+      ],
+      "expected_sources": [
+        "monitoring.alerts"
+      ],
+      "tempting": [
+        "tickets"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-act-013",
+      "category": "action",
+      "question": "setz den meilenstein werksabnahme bei Brückner auf den 15. mai",
+      "expected": [
+        "projects"
+      ],
+      "expected_sources": [
+        "projects.planning"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-act-014",
+      "category": "action",
+      "question": "I need to report a scratch on the rear bumper of pool car BS-VA 118",
+      "locale": "en",
+      "expected": [
+        "fleet"
+      ],
+      "expected_sources": [
+        "fleet.vehicles"
+      ],
+      "tempting": [
+        "tickets"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-mul-001",
+      "category": "multi",
+      "question": "wer ist bei Kessler Metall unser ansprechpartner und hat die firma die letzte rechnung schon bezahlt?",
+      "profile": "managing_director",
+      "expected": [
+        "crm",
+        "accounting"
+      ],
+      "expected_sources": [
+        "crm.customers",
+        "accounting.invoices"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-mul-002",
+      "category": "multi",
+      "question": "wer ist laut teamplanung auf projekt lindner eingeplant, hat aber diese woche noch keine stunden drauf gebucht?",
+      "expected": [
+        "projects",
+        "timesheets"
+      ],
+      "expected_sources": [
+        "projects.planning",
+        "timesheets.hours"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-mul-003",
+      "category": "multi",
+      "question": "hab ich während meinem genehmigten urlaub im april termine im kalender stehen, die ich verschieben muss?",
+      "expected": [
+        "hr",
+        "calendar"
+      ],
+      "expected_sources": [
+        "hr.leave",
+        "calendar.events"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-mul-004",
+      "category": "multi",
+      "question": "ist der sprinter am montag frei und haben wir genug montageschienen auf lager für die baustelle bei Ostermann?",
+      "expected": [
+        "fleet",
+        "inventory"
+      ],
+      "expected_sources": [
+        "fleet.vehicles",
+        "inventory.stock"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-mul-005",
+      "category": "multi",
+      "question": "gibts zu dem aktuellen alarm auf dem erp-server schon ein ticket?",
+      "profile": "it_admin",
+      "expected": [
+        "monitoring",
+        "tickets"
+      ],
+      "expected_sources": [
+        "monitoring.alerts",
+        "tickets.main"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-mul-006",
+      "category": "multi",
+      "question": "passen die werte im abnahmeprotokoll bei Hensel zu dem was das schweißnahtgutachten verlangt?",
+      "expected": [
+        "projectfiles",
+        "knowledge"
+      ],
+      "expected_sources": [
+        "projectfiles.projects",
+        "knowledge.expert-reports"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-mul-007",
+      "category": "multi",
+      "question": "welcher lieferant liefert uns die hydraulikzylinder und was steht im rahmenvertrag mit dem zur lieferzeit?",
+      "profile": "managing_director",
+      "expected": [
+        "inventory",
+        "knowledge"
+      ],
+      "expected_sources": [
+        "inventory.stock",
+        "knowledge.contracts"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-mul-008",
+      "category": "multi",
+      "question": "who is the registered managing director of Rauscher Verpackung GmbH, and do we have that person as a contact in our customer records?",
+      "locale": "en",
+      "profile": "sales_rep",
+      "expected": [
+        "register",
+        "crm"
+      ],
+      "expected_sources": [
+        "register.public",
+        "crm.customers"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-fol-001",
+      "category": "follow_up",
+      "question": "und der kollege lechner?",
+      "earlier": [
+        "wieviel resturlaub hab ich noch?"
+      ],
+      "expected": [
+        "hr"
+      ],
+      "expected_sources": [
+        "hr.leave"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-fol-002",
+      "category": "follow_up",
+      "question": "weis das älteste davon dem patrick zu",
+      "earlier": [
+        "welche tickets sind bei der instandhaltung noch offen?"
+      ],
+      "expected": [
+        "tickets"
+      ],
+      "expected_sources": [
+        "tickets.main"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-fol-003",
+      "category": "follow_up",
+      "question": "und welche davon sind noch offen?",
+      "earlier": [
+        "rechnungen an Mertens Fördertechnik aus 2025?"
+      ],
+      "profile": "accountant",
+      "expected": [
+        "accounting"
+      ],
+      "expected_sources": [
+        "accounting.invoices"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-fol-004",
+      "category": "follow_up",
+      "question": "und die aktuelle zeichnung dafür?",
+      "earlier": [
+        "was ist der nächste meilenstein bei der förderstrecke lindner?"
+      ],
+      "expected": [
+        "projectfiles"
+      ],
+      "expected_sources": [
+        "projectfiles.projects"
+      ],
+      "tempting": [
+        "projects"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-fol-005",
+      "category": "follow_up",
+      "question": "ok book it from 2 to 4",
+      "earlier": [
+        "is the large meeting room free on thursday afternoon?"
+      ],
+      "locale": "en",
+      "expected": [
+        "calendar"
+      ],
+      "expected_sources": [
+        "calendar.events"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-fol-006",
+      "category": "follow_up",
+      "question": "gibts ein neueres?",
+      "earlier": [
+        "was steht im gutachten zur kranbahn in halle 3?",
+        "von wann ist das?"
+      ],
+      "expected": [
+        "knowledge"
+      ],
+      "expected_sources": [
+        "knowledge.expert-reports"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-rol-001",
+      "category": "role",
+      "question": "welche offenen angebote über 100k hat der vertrieb gerade laufen?",
+      "profile": "sales_rep",
+      "expected": [
+        "crm"
+      ],
+      "expected_sources": [
+        "crm.offers"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-rol-002",
+      "category": "role",
+      "question": "welche offenen angebote über 100k hat der vertrieb gerade laufen?",
+      "expected": [],
+      "expected_sources": [],
+      "denied": true,
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-rol-003",
+      "category": "role",
+      "question": "welche bankverbindung ist für Tobias Reindl hinterlegt?",
+      "profile": "hr_officer",
+      "expected": [
+        "hr"
+      ],
+      "expected_sources": [
+        "hr.master"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-rol-004",
+      "category": "role",
+      "question": "welche bankverbindung ist für Tobias Reindl hinterlegt?",
+      "expected": [],
+      "expected_sources": [],
+      "denied": true,
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-rol-005",
+      "category": "role",
+      "question": "what's the current disk usage on the database server db01?",
+      "locale": "en",
+      "profile": "it_admin",
+      "expected": [
+        "monitoring"
+      ],
+      "expected_sources": [
+        "monitoring.alerts"
+      ],
+      "split": "holdout2"
+    },
+    {
+      "id": "h2-rol-006",
+      "category": "role",
+      "question": "what's the current disk usage on the database server db01?",
+      "locale": "en",
+      "profile": "managing_director",
+      "expected": [],
+      "expected_sources": [],
+      "denied": true,
+      "split": "holdout2"
+    }
+  ]
+}

@@ -1,0 +1,69 @@
+id: wiki.staff-directory
+kind: source
+system: Mitarbeiterverzeichnis im Wiki
+coverage: 'Das interne Mitarbeiterverzeichnis im Wiki: Name, Abteilung, Funktion, dienstliche Durchwahl und E-Mail-Adresse, Standort und Büro, Vertretungsregelungen. Nur dienstliche Angaben, die jeder Kollege sehen darf.'
+topics:
+- id: staff.contact
+  label: Dienstliche Kontaktdaten
+  synonyms:
+  - Durchwahl
+  - Telefonnummer
+  - E-Mail-Adresse
+  - wie erreiche ich
+  - Handynummer dienstlich
+- id: staff.org
+  label: Abteilungen und Zuständigkeiten
+  synonyms:
+  - Organigramm
+  - Abteilung
+  - wer ist zuständig
+  - Ansprechpartner intern
+  - Vertretung
+- id: staff.location
+  label: Standort und Büro
+  synonyms:
+  - Büro
+  - Raumnummer
+  - Werk 1
+  - Standort
+  - wo sitzt
+not_covered:
+- what: Geburtsdatum, Privatadresse, Bankverbindung, Vertragsdaten
+  instead: hr.master
+- what: Urlaub und Abwesenheiten
+  instead: hr.leave
+- what: Termine und Besprechungen
+  instead: calendar.events
+- what: Ansprechpartner bei Kunden
+  instead: crm.customers
+example_queries:
+- Welche Durchwahl hat Herr Beispiel in der Konstruktion?
+- Wer ist in der Buchhaltung für Reisekosten zuständig?
+- In welchem Büro sitzt die Einkaufsleiterin?
+- Wer vertritt den Vertriebsleiter?
+- Gibt es ein Organigramm der Abteilung Service?
+counter_examples:
+- Wann hat Frau Muster Geburtstag?
+- Wie viele Urlaubstage hat Herr Beispiel noch?
+required_roles:
+- staff
+on_denied: hidden
+source_of_truth_for:
+- staff.contact
+- staff.org
+data_class: internal
+access:
+- via: mcp
+  target: wiki
+  key_tools:
+  - search_pages
+  - get_page
+  action_tools:
+  - create_page
+  - update_page
+  best_for: Verzeichnisseiten je Abteilung, Durchwahlen und Vertretungen
+  freshness: live
+  data_class: internal
+content_hash: sha256:1ac42a7cc7f783deb6eaecf911df358dd2967b66eb5638818a5dbb7b82e7aba1
+generated_at: '2026-12-01T02:00:00Z'
+valid_until: '2030-01-01T00:00:00Z'

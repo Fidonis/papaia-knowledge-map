@@ -1,0 +1,22 @@
+id: accounting
+kind: mcp
+system: Accounting
+coverage: Invoices, incoming payments, open items, dunning letters and cost centers
+undeclared: true
+access:
+- via: mcp
+  target: accounting
+  key_tools:
+  - list_invoices
+  - get_invoice
+  - create_invoice
+  - list_open_items
+  - list_payments
+  - create_dunning_letter
+  - list_cost_centers
+  - get_balance
+  data_class: confidential
+data_class: confidential
+content_hash: sha256:094160d3db1ee9982ce44763dc2893a9eb19845f006d28c57386e597a96e776e
+generated_at: '2026-12-01T02:00:00Z'
+valid_until: '2030-01-01T00:00:00Z'
